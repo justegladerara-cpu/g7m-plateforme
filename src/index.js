@@ -5,13 +5,14 @@ import {
 } from './lib.js';
 import { pageVerification, pageDocument, pageBrouillard, pageAvances, pageMessage } from './pages.js';
 import { amorcer } from './amorce.js';
-import { TYPES, COMPTES_SORTIE, COMPTES_ENTREE, DROITS, DEPARTEMENTS } from './config.js';
+import {
+  HttpErr, err, nowIso, json, html, str, entier, dateValide, lireCorps, q, params, solde, audit,
+  a, lecteurCaisse, exiger, exigerLecture, exigerSaisie, saisie, compterEchecs, noterEchec, confirmer,
+} from './core.js';
+import { TYPES, COMPTES_SORTIE, COMPTES_ENTREE, DROITS, DROITS_ANCIENS, DEPARTEMENTS } from './config.js';
+import { synchroniser, planComptable, journalComptable, grandLivre, balance, csv } from './compta/ecritures.js';
+import { tableauBord } from './compta/tableau.js';
 
-class HttpErr extends Error {
-  constructor(status, msg, extra) { super(msg); this.status = status; this.extra = extra; }
-}
-const err = (s, m, extra) => { throw new HttpErr(s, m, extra); };
-const nowIso = () => new Date().toISOString();
 const COOKIE = '__Host-g7m';
 const SESSION_MS = 12 * 3600e3;
 
@@ -24,12 +25,6 @@ const SECU = {
   'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 };
 
-function json(o, s = 200, h = {}) {
-  return new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...h } });
-}
-function html(s, status = 200) {
-  return new Response(s, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
-}
 function avecSecu(res) {
   const r = new Response(res.body, res);
   for (const [k, v] of Object.entries(SECU)) r.headers.set(k, v);
@@ -49,44 +44,6 @@ export default {
   },
 };
 
-// ---------- Outils de saisie ----------
-const str = (v, max = 300) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
-function entier(v, nom, { min = 0, max = 1e12 } = {}) {
-  const n = Math.round(Number(String(v ?? '').replace(/\s/g, '')));
-  if (!Number.isFinite(n) || n < min || n > max) err(400, `${nom} : montant invalide`);
-  return n;
-}
-function dateValide(v, nom = 'Date') {
-  const s = str(v, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || isNaN(Date.parse(s))) err(400, `${nom} invalide`);
-  return s;
-}
-async function lireCorps(c) {
-  const t = await c.req.text();
-  if (t.length > 600000) err(413, 'Requête trop volumineuse');
-  try { return t ? JSON.parse(t) : {}; } catch { err(400, 'Requête illisible'); }
-}
-
-// ---------- Base ----------
-const q = (c, sql, ...p) => c.env.DB.prepare(sql).bind(...p);
-async function params(c) {
-  const { results } = await c.env.DB.prepare('SELECT cle, valeur FROM parametres').all();
-  const p = Object.fromEntries(results.map((r) => [r.cle, r.valeur]));
-  for (const k of ['solde_ouverture', 'seuil_double_signature', 'plafond_depense_especes', 'plafond_encaisse']) p[k] = Number(p[k] || 0);
-  return p;
-}
-async function solde(c, jusqua) {
-  const p = await params(c);
-  const r = jusqua
-    ? await q(c, "SELECT COALESCE(SUM(CASE sens WHEN 'E' THEN montant ELSE -montant END),0) s FROM mouvements WHERE annule=0 AND date<=?", jusqua).first('s')
-    : await q(c, "SELECT COALESCE(SUM(CASE sens WHEN 'E' THEN montant ELSE -montant END),0) s FROM mouvements WHERE annule=0").first('s');
-  return p.solde_ouverture + r;
-}
-async function audit(c, action, cible, detail) {
-  await q(c, 'INSERT INTO journal (at,user_id,action,cible,detail,ip) VALUES (?,?,?,?,?,?)',
-    nowIso(), c.user?.id ?? null, action, cible ?? null, detail ? str(typeof detail === 'string' ? detail : JSON.stringify(detail), 2000) : null, c.ip).run();
-}
-
 // ---------- Sessions ----------
 async function lireSession(c) {
   const m = (c.req.headers.get('cookie') || '').match(/(?:^|;\s*)__Host-g7m=([A-Za-z0-9_-]{20,100})/);
@@ -98,32 +55,7 @@ async function lireSession(c) {
   c.tokenHash = th;
   return u;
 }
-const a = (c, d) => c.user?.droitsSet.has(d);
-const lecteurCaisse = (c) => ['caisse.lecture', 'caisse.saisie', 'valider', 'admin'].some((d) => a(c, d));
-function exiger(c, ...droits) {
-  if (!c.user) err(401, 'Connexion requise');
-  if (!droits.some((d) => a(c, d))) err(403, "Vous n'avez pas le droit de faire cette action");
-}
-function exigerLecture(c) {
-  if (!c.user) err(401, 'Connexion requise');
-  if (!lecteurCaisse(c)) err(403, "Vous n'avez pas accès au module caisse");
-}
-
 let FAUX_HASH;
-async function compterEchecs(c, email) {
-  const depuis = Date.now() - 15 * 60e3;
-  const e = await q(c, 'SELECT COUNT(*) n FROM tentatives WHERE cle=? AND at>?', 'e:' + email, depuis).first('n');
-  const i = await q(c, 'SELECT COUNT(*) n FROM tentatives WHERE cle=? AND at>?', 'i:' + c.ip, depuis).first('n');
-  return { e, i };
-}
-async function noterEchec(c, email) {
-  await c.env.DB.batch([
-    q(c, 'INSERT INTO tentatives (cle,at) VALUES (?,?)', 'e:' + email, Date.now()),
-    q(c, 'INSERT INTO tentatives (cle,at) VALUES (?,?)', 'i:' + c.ip, Date.now()),
-    q(c, 'DELETE FROM tentatives WHERE at<?', Date.now() - 86400e3),
-  ]);
-}
-
 async function connexion(c) {
   const b = await lireCorps(c);
   const email = str(b.email, 200).toLowerCase();
@@ -155,17 +87,6 @@ async function connexion(c) {
   return json({ ok: true, doit_changer: !!u.doit_changer }, 200, {
     'set-cookie': `${COOKIE}=${tok}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_MS / 1000}`,
   });
-}
-
-// Confirmation par mot de passe avant une signature ou une annulation.
-async function confirmer(c, mdp) {
-  const n = await compterEchecs(c, c.user.email);
-  if (n.e >= 5) err(429, 'Trop de tentatives. Réessayez dans 15 minutes.');
-  if (!(await checkPwd(String(mdp ?? ''), c.user.pwd))) {
-    await noterEchec(c, c.user.email);
-    await audit(c, 'confirmation_refusee', c.user.email);
-    err(403, 'Mot de passe de confirmation incorrect');
-  }
 }
 
 function profil(u) {
@@ -235,6 +156,7 @@ async function insererMouvement(c, { sens, date, libelle, compte, tiers, montant
   const r = await q(c, sql, ...args).first();
   if (!r) err(409, 'Solde de caisse insuffisant pour cette sortie');
   await audit(c, 'mouvement', r.numero, { sens, montant, compte, libelle });
+  await synchroniser(c);
   return r;
 }
 
@@ -252,7 +174,7 @@ function lignesDD(lignes) {
 }
 
 async function creerDocument(c) {
-  exiger(c, 'caisse.saisie');
+  exigerSaisie(c);
   const b = await lireCorps(c);
   const type = str(b.type, 5);
   const T = TYPES[type];
@@ -362,7 +284,7 @@ async function validerDocument(c, id) {
 }
 
 async function executerDocument(c, id) {
-  exiger(c, 'caisse.saisie');
+  exigerSaisie(c);
   const b = await lireCorps(c);
   const d = await chargerDoc(c, id);
   if (!TYPES[d.type].execution) err(400, "Ce document ne s'exécute pas");
@@ -406,6 +328,7 @@ async function annulerDocument(c, id) {
     q(c, 'UPDATE mouvements SET annule=1, motif_annulation=? WHERE doc_id=? AND annule=0', `Annulation de ${d.numero} : ${motif}`, id),
   ]);
   await audit(c, 'document_annule', d.numero, motif);
+  await synchroniser(c);
   return json(await chargerDoc(c, id));
 }
 
@@ -470,7 +393,31 @@ async function route(req, env) {
 
 async function routeApi(c, p, m) {
   let r;
-  if (p === '/api/tableau' && m === 'GET') return tableau(c);
+  if (p === '/api/tableau' && m === 'GET') { exigerLecture(c); return json(await tableauBord(c)); }
+  if (p === '/api/compta/plan' && m === 'GET') { exigerLecture(c); return json(await planComptable(c)); }
+  if (p === '/api/compta/journal' && m === 'GET') { exigerLecture(c); return json(await journalComptable(c)); }
+  if (p === '/api/compta/grand-livre' && m === 'GET') { exigerLecture(c); return json(await grandLivre(c)); }
+  if (p === '/api/compta/balance' && m === 'GET') { exigerLecture(c); return json(await balance(c)); }
+  if (p === '/api/compta/balance.csv' && m === 'GET') {
+    exigerLecture(c);
+    const b = await balance(c);
+    await audit(c, 'export', 'balance', { du: b.du, au: b.au });
+    return csv(`balance_${b.du}_${b.au}.csv`, ['Compte', 'Intitulé', 'Report', 'Débit', 'Crédit', 'Solde débiteur', 'Solde créditeur'],
+      b.lignes.map((l) => [l.numero, l.intitule, l.report, l.debit, l.credit, l.solde_debiteur, l.solde_crediteur]));
+  }
+  if (p === '/api/compta/journal.csv' && m === 'GET') {
+    exigerLecture(c);
+    const j = await journalComptable(c);
+    await audit(c, 'export', 'journal', { du: j.du, au: j.au, journal: j.journal });
+    return csv(`ecritures_${j.du}_${j.au}.csv`, ['Journal', 'N° écriture', 'Date', 'Pièce', 'Compte', 'Intitulé du compte', 'Tiers', 'Libellé', 'Débit', 'Crédit'],
+      j.ecritures.flatMap((e) => e.lignes.map((l) => [e.journal, e.numero, e.date, e.piece, l.compte, l.intitule || '', l.tiers, l.libelle, l.debit, l.credit])));
+  }
+  if (p === '/api/compta/grand-livre.csv' && m === 'GET') {
+    exigerLecture(c);
+    const g = await grandLivre(c);
+    return csv(`grand-livre_${g.compte.numero}_${g.du}_${g.au}.csv`, ['Date', 'N° écriture', 'Journal', 'Pièce', 'Libellé', 'Tiers', 'Débit', 'Crédit', 'Solde'],
+      [['', '', '', '', 'Report à nouveau', '', '', '', g.report], ...g.lignes.map((l) => [l.date, l.numero, l.journal, l.piece, l.libelle, l.tiers, l.debit, l.credit, l.solde])]);
+  }
   if (p === '/api/mouvements' && m === 'GET') { exigerLecture(c); return json(await brouillard(c)); }
   if (p === '/api/mouvements' && m === 'POST') return creerEntree(c);
   if ((r = p.match(/^\/api\/mouvements\/(\d+)\/annuler$/)) && m === 'POST') return annulerMouvement(c, +r[1]);
@@ -529,7 +476,7 @@ async function brouillard(c) {
 }
 
 async function creerEntree(c) {
-  exiger(c, 'caisse.saisie');
+  exigerSaisie(c);
   const b = await lireCorps(c);
   const compte = str(b.compte, 10);
   if (!COMPTES_ENTREE.some(([k]) => k === compte)) err(400, "Choisissez l'origine de l'entrée");
@@ -557,6 +504,7 @@ async function annulerMouvement(c, id) {
   const r = await q(c, 'UPDATE mouvements SET annule=1, motif_annulation=? WHERE id=? AND annule=0', motif, id).run();
   if (!r.meta.changes) err(409, 'Mouvement déjà annulé');
   await audit(c, 'mouvement_annule', mv.numero, motif);
+  await synchroniser(c);
   return json({ ok: true });
 }
 
@@ -586,21 +534,6 @@ async function listeDocuments(c) {
   return json(results);
 }
 
-async function tableau(c) {
-  exigerLecture(c);
-  const p = await params(c);
-  const s = await solde(c);
-  const jour = aujourdhui();
-  const auj = await q(c, "SELECT COALESCE(SUM(CASE WHEN sens='E' THEN montant END),0) e, COALESCE(SUM(CASE WHEN sens='S' THEN montant END),0) s, COUNT(*) n FROM mouvements WHERE annule=0 AND date=?", jour).first();
-  const aValider = await q(c, "SELECT COUNT(*) n FROM documents d WHERE statut='en_attente' AND created_by<>? AND NOT EXISTS (SELECT 1 FROM validations v WHERE v.doc_id=d.id AND v.user_id=?)", c.user.id, c.user.id).first('n');
-  const aExecuter = await q(c, "SELECT COUNT(*) n FROM documents WHERE statut='valide' AND type IN ('DD','RBQ')").first('n');
-  const enAttente = await q(c, "SELECT COUNT(*) n FROM documents WHERE statut='en_attente'").first('n');
-  const arrete = await q(c, "SELECT numero,statut FROM documents WHERE type='ARR' AND date=? AND statut<>'annule' ORDER BY id DESC", jour).first();
-  const { results: derniers } = await q(c, 'SELECT id,numero,sens,date,libelle,montant,annule FROM mouvements ORDER BY id DESC LIMIT 8').all();
-  const av = await q(c, "SELECT COALESCE(SUM(CASE sens WHEN 'S' THEN montant ELSE -montant END),0) s FROM mouvements WHERE compte='421' AND annule=0").first('s');
-  return json({ solde: s, plafond_encaisse: p.plafond_encaisse, jour, aujourdhui: auj, a_valider: a(c, 'valider') ? aValider : 0, a_executer: aExecuter, en_attente: enAttente, arrete, derniers, avances_en_cours: av });
-}
-
 async function majParametres(c) {
   exiger(c, 'admin');
   const b = await lireCorps(c);
@@ -622,7 +555,7 @@ async function majParametres(c) {
 // ---------- Utilisateurs ----------
 function droitsValides(liste) {
   const ok = new Set(Object.keys(DROITS));
-  return [...new Set((Array.isArray(liste) ? liste : []).filter((d) => ok.has(d)))].join(',');
+  return [...new Set((Array.isArray(liste) ? liste : []).map((d) => DROITS_ANCIENS[d] || d).filter((d) => ok.has(d)))].join(',');
 }
 async function listeUtilisateurs(c) {
   exiger(c, 'admin');

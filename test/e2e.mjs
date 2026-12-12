@@ -55,7 +55,7 @@ verif((await admin.post('/api/moi/mot-de-passe', { ancien: 'Provisoire123', nouv
 verif((await admin.post('/api/moi/mot-de-passe', { ancien: 'Provisoire123', nouveau: 'AdminG7M2026' })).s === 200, 'mot de passe admin changé');
 verif((await admin.put('/api/parametres', { solde_ouverture: 100000, date_ouverture: '2026-12-01' })).s === 200, "solde d'ouverture 100 000");
 
-const compta = await compte(admin, 'compta@test.cg', 'La Comptable', 'Comptable', ['caisse.saisie']);
+const compta = await compte(admin, 'compta@test.cg', 'La Comptable', 'Comptable', ['compta.saisie']);
 const dg = await compte(admin, 'dg@test.cg', 'Le DG', 'Directeur Général', ['valider']);
 const dga = await compte(admin, 'dga@test.cg', 'Le DGA', 'Directeur Général Adjoint', ['valider']);
 const ext = await compte(admin, 'ext@test.cg', 'Comptable externe', 'Cabinet', ['caisse.lecture']);
@@ -171,6 +171,25 @@ verif(r.s === 200 && r.t.includes('data:image/png') && r.t.includes('/qr/') && r
 verif((await anon.get(`/imprimer/doc/${d2.id}`)).s === 401, 'impression impossible sans connexion');
 verif((await compta.c.get('/imprimer/brouillard')).s === 200, 'brouillard imprimable');
 verif((await compta.c.get('/imprimer/avances')).s === 200, 'fiche des avances imprimable');
+
+console.log('Comptabilité générale');
+r = await ext.c.get(`/api/compta/balance?du=2026-01-01&au=${j}`);
+verif(r.s === 200 && r.j.equilibre && r.j.totaux.debit > 0, 'balance générale équilibrée (débit = crédit)');
+const caisse571 = r.j.lignes.find((l) => l.numero === '571');
+const soldeCaisse = (await compta.c.get('/api/tableau')).j.solde;
+verif(caisse571 && caisse571.solde_debiteur === soldeCaisse, `compte 571 = solde de caisse (${soldeCaisse})`);
+r = await compta.c.get(`/api/compta/journal?du=2026-01-01&au=${j}&journal=CA`);
+const nbMv = (await compta.c.get(`/api/mouvements?du=2026-01-01&au=${j}`)).j.lignes;
+verif(r.s === 200 && r.j.ecritures.length === nbMv.length + nbMv.filter((m) => m.annule).length, 'une écriture par bon de caisse, plus une extourne par annulation');
+verif(r.j.ecritures.every((e) => e.lignes.reduce((s, l) => s + l.debit - l.credit, 0) === 0), 'chaque écriture est équilibrée');
+r = await compta.c.get(`/api/compta/grand-livre?compte=6055&du=2026-01-01&au=${j}`);
+verif(r.s === 200 && r.j.solde === 30000 + 120000, 'grand livre du compte 6055 : 150 000 au débit');
+r = await compta.c.get(`/api/compta/balance.csv?du=2026-01-01&au=${j}`);
+verif(r.s === 200 && r.h.get('content-type').includes('text/csv') && r.t.includes('571;'), 'export CSV de la balance');
+verif((await anon.get('/api/compta/balance')).s === 401, 'balance fermée sans connexion');
+r = await compta.c.get(`/api/tableau?du=2026-01-01&au=${j}`);
+verif(r.s === 200 && r.j.pas === 'mois' && r.j.serie.length >= 1 && r.j.depenses.some((d) => d.compte === '6055'), 'tableau de bord : série mensuelle et dépenses par nature');
+verif((await compta.c.get('/api/tableau?du=2026-12-10&au=2026-01-01')).s === 400, 'période inversée refusée');
 
 console.log('Protection contre les essais de mots de passe');
 const pirate = new Client();

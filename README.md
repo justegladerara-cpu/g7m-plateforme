@@ -48,3 +48,13 @@ npm test                               # parcours complet (dans un autre termina
 
 Mise en ligne : relier ce dépôt dans Cloudflare (Workers & Pages > Workers Builds, commande de déploiement
 `npx wrangler deploy`), ou ajouter les secrets `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` au dépôt.
+
+## G7M ERP (décembre 2026)
+
+- Interface : `public/js/` (modules : `app.js` coque et menu par département, `compta.js` tableau de bord et états comptables,
+  `caisse.js` brouillard, pièces et formulaires, `admin.js` réglages, `graphiques.js` graphiques SVG, `ui.js` outils communs).
+- Base : `src/migrations.js` est appliqué automatiquement au démarrage (table `migrations`) ; une migration en ligne ne se modifie
+  jamais, on en ajoute une nouvelle.
+- Comptabilité générale : chaque bon de caisse produit une écriture du journal CA (`src/compta/ecritures.js`) ; une annulation produit
+  une extourne. Grand livre, balance et exports CSV sous `/api/compta/*`.
+- Droits : `admin`, `valider` (DG / DGA), `coordination`, `compta.saisie`, `compta.lecture` (les anciens `caisse.*` sont convertis).

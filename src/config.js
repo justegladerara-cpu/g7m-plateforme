@@ -38,10 +38,13 @@ export const COMPTES_ENTREE = [
 
 export const DROITS = {
   admin: 'Administrateur (comptes et paramètres)',
-  valider: 'Direction : valide et signe les pièces',
-  'caisse.saisie': 'Caisse : saisie (comptable)',
-  'caisse.lecture': 'Caisse : consultation seule (comptable externe, contrôle)',
+  valider: 'Direction (DG / DGA) : valide et signe les pièces',
+  coordination: 'Coordonnateur administratif : consultation et contrôle de caisse',
+  'compta.saisie': 'Comptabilité : saisie (comptable)',
+  'compta.lecture': 'Comptabilité : consultation seule (comptable externe, contrôle)',
 };
+// Anciens noms de droits, convertis automatiquement.
+export const DROITS_ANCIENS = { 'caisse.saisie': 'compta.saisie', 'caisse.lecture': 'compta.lecture' };
 
 export const DEPARTEMENTS = [
   'Direction générale',
