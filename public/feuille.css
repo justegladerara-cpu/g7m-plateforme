@@ -5,10 +5,13 @@ body.pub{background:#13305F;min-height:100vh;padding:24px 12px}
 a{color:#13305F}
 .carte{max-width:720px;margin:0 auto;background:#fff;border-radius:10px;padding:28px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .carte h1{font-size:26px;line-height:1.15;margin:22px 0 8px;color:#13305F}
-.ent{display:flex;gap:14px;align-items:center;border-bottom:3px solid #F36B12;padding-bottom:10px}
-.logo{background:#13305F;color:#fff;font-weight:800;font-size:22px;padding:10px 12px;border-radius:6px;letter-spacing:1px}
-.soc{font-weight:800;color:#13305F;font-size:18px}
-.act{font-size:11px;color:#4a5568}
+.ent{display:flex;gap:16px;align-items:center;justify-content:space-between;border-bottom:2px solid #13305F;padding-bottom:8px;position:relative}
+.ent::after{content:"";position:absolute;left:0;bottom:-5px;width:32%;height:3px;background:#F36B12}
+.ent-logo{width:46mm;height:auto;flex:none}
+.ent-txt{text-align:right}
+.soc{font-weight:800;color:#13305F;font-size:17pt;letter-spacing:1.5px}
+.act{font-size:7.5pt;color:#595959;line-height:1.35}.act i{color:#F36B12;font-style:normal}
+.lieu{font-size:7.5pt;font-weight:700;color:#F36B12;letter-spacing:.5px;margin-top:1px}
 .verif label{display:block;font-weight:600;margin:18px 0 6px}
 .verif .ligne{display:flex;gap:8px;flex-wrap:wrap}
 .verif input{flex:1 1 220px;font-size:18px;padding:12px;border:2px solid #13305F;border-radius:8px;text-transform:uppercase;letter-spacing:1px}
@@ -22,7 +25,7 @@ code.emp,.emp{font-size:10px;color:#4a5568;overflow-wrap:anywhere}
 .petit{font-size:12px;color:#4a5568;margin-top:20px}
 /* Feuille A4 */
 .barre-imp{max-width:210mm;margin:12px auto;display:flex;gap:14px;align-items:center}
-.a4{position:relative;width:210mm;min-height:297mm;margin:0 auto 20px;background:#fff;padding:14mm 14mm 30mm;box-shadow:0 4px 20px rgba(0,0,0,.15);overflow:hidden}
+.a4{position:relative;width:210mm;min-height:297mm;margin:0 auto 20px;background:#fff;padding:12mm 14mm 34mm;box-shadow:0 4px 20px rgba(0,0,0,.15);overflow:hidden}
 .a4.paysage{width:297mm;min-height:210mm}
 .titre{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:16px 0 12px}
 .titre h1{margin:0;font-size:20px;color:#13305F;text-transform:none}
@@ -51,8 +54,14 @@ h3{color:#13305F;margin:16px 0 4px;font-size:15px}
 .verifb.attente{border-color:#c53030;color:#b42323}
 .qr{width:30mm;height:30mm}
 .code{font-size:20px;font-weight:800;letter-spacing:2px;color:#13305F}
-.pied{position:absolute;left:14mm;right:14mm;bottom:8mm;border-top:2px solid #F36B12;padding-top:4px;font-size:9px;color:#4a5568;text-align:center}
+.pied{position:absolute;left:14mm;right:14mm;bottom:7mm;font-size:7pt;color:#404040;border-top:2px solid #F36B12;padding-top:4px}
+.pied-cols{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pied-cols div{display:flex;flex-direction:column}
+.pied-cols b{color:#F36B12;font-size:7pt;letter-spacing:.4px}
+.pied-banque{margin-top:4px;background:#F2F4F8;color:#13305F;font-weight:700;text-align:center;padding:3px 6px;border-radius:2px}
+.carte .pied{position:static;margin-top:24px}
 .filigrane{position:absolute;top:40%;left:0;right:0;text-align:center;font-size:90px;font-weight:900;color:rgba(197,48,48,.13);transform:rotate(-30deg);pointer-events:none}
 @page{size:A4;margin:0}
 @media print{body{background:#fff}.barre-imp{display:none}.a4{box-shadow:none;margin:0}}
-@media(max-width:820px){.a4,.a4.paysage{width:auto;min-height:0;padding:16px 16px 90px}.barre-imp{padding:0 12px}.lignes{font-size:12px}}
+@media(max-width:820px){.a4,.a4.paysage{width:auto;min-height:0;padding:16px 16px 90px}.barre-imp{padding:0 12px}.lignes{font-size:12px}.ent{flex-wrap:wrap}.ent-txt{text-align:left}.pied{position:static;margin-top:20px}.a4{padding-bottom:16px}}
+.fact-tiers{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:6px 0 10px}.fact-tiers>div{border:1px solid #c7cfdb;border-radius:6px;padding:8px 10px;min-height:60px}

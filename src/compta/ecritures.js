@@ -18,7 +18,23 @@ function insertion(c, { journal, date, libelle, piece, origine_type, origine_id,
   return [ins, ...lg];
 }
 
-// Rattrape les écritures manquantes de la caisse (nouveaux bons, annulations). Idempotent.
+// Écriture et, si la source est annulée, son extourne (mêmes lignes inversées).
+async function passerAvecExtourne(c, { journal, date, libelle, piece, type, id, lignes, annule, motif }) {
+  const stmts = insertion(c, { journal, date, libelle: libelle.slice(0, 300), piece, origine_type: type, origine_id: id, cle: `${type}:${id}`, lignes });
+  if (annule) {
+    stmts.push(...insertion(c, {
+      journal, date: aujourdhui() > date ? aujourdhui() : date, libelle: `Extourne ${piece} : ${motif || 'annulation'}`.slice(0, 300), piece,
+      origine_type: `${type}-annul`, origine_id: id, cle: `${type}-annul:${id}`,
+      lignes: lignes.map((l) => ({ ...l, debit: l.credit, credit: l.debit })),
+    }));
+  }
+  await c.env.DB.batch(stmts);
+}
+const manque = (type, alias, condAnnul) => `(NOT EXISTS (SELECT 1 FROM ecritures e WHERE e.origine_cle='${type}:' || ${alias}.id)
+  OR (${condAnnul} AND NOT EXISTS (SELECT 1 FROM ecritures e WHERE e.origine_cle='${type}-annul:' || ${alias}.id)))`;
+const existe = async (c, t) => !!(await q(c, "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", t).first());
+
+// Rattrape les écritures manquantes (caisse, banques, ventes, achats, chèques). Idempotent.
 export async function synchroniser(c) {
   // Solde d'ouverture de la caisse : à-nouveau unique, passé dès qu'il est figé (premier mouvement enregistré).
   // La contrepartie va au compte d'attente 471, que le comptable ventile ensuite.
@@ -33,29 +49,68 @@ export async function synchroniser(c) {
       }));
     }
   }
-  const { results: manquants } = await q(c, `SELECT m.* FROM mouvements m
-    WHERE NOT EXISTS (SELECT 1 FROM ecritures e WHERE e.origine_cle='mvt:' || m.id)
-       OR (m.annule=1 AND NOT EXISTS (SELECT 1 FROM ecritures e WHERE e.origine_cle='mvt-annul:' || m.id))
-    ORDER BY m.id LIMIT 200`).all();
-  for (const m of manquants) {
-    const deb = m.sens === 'E' ? CAISSE : m.compte;
-    const cre = m.sens === 'E' ? m.compte : CAISSE;
+  let n = 0;
+  // Caisse.
+  const { results: mvts } = await q(c, `SELECT m.* FROM mouvements m WHERE
+    NOT EXISTS (SELECT 1 FROM ecritures e WHERE e.origine_cle='mvt:' || m.id)
+    OR (m.annule=1 AND NOT EXISTS (SELECT 1 FROM ecritures e WHERE e.origine_cle='mvt-annul:' || m.id)) ORDER BY m.id LIMIT 200`).all();
+  for (const m of mvts) {
+    const deb = m.sens === 'E' ? CAISSE : m.compte, cre = m.sens === 'E' ? m.compte : CAISSE;
     const stmts = insertion(c, {
       journal: 'CA', date: m.date, libelle: m.libelle, piece: m.numero, origine_type: 'mouvement', origine_id: m.id, cle: `mvt:${m.id}`,
       lignes: [{ compte: deb, tiers: m.tiers, debit: m.montant, credit: 0 }, { compte: cre, tiers: m.tiers, debit: 0, credit: m.montant }],
     });
     if (m.annule) {
-      const dateAnn = (m.date > aujourdhui() ? m.date : aujourdhui());
       stmts.push(...insertion(c, {
-        journal: 'CA', date: dateAnn, libelle: `Extourne ${m.numero} : ${m.motif_annulation || 'annulation'}`.slice(0, 300), piece: m.numero,
+        journal: 'CA', date: aujourdhui() > m.date ? aujourdhui() : m.date, libelle: `Extourne ${m.numero} : ${m.motif_annulation || 'annulation'}`.slice(0, 300), piece: m.numero,
         origine_type: 'annulation', origine_id: m.id, cle: `mvt-annul:${m.id}`,
-        extourne_de: null,
         lignes: [{ compte: cre, tiers: m.tiers, debit: m.montant, credit: 0 }, { compte: deb, tiers: m.tiers, debit: 0, credit: m.montant }],
       }));
     }
-    await c.env.DB.batch(stmts);
+    await c.env.DB.batch(stmts); n++;
   }
-  return manquants.length;
+  if (!(await existe(c, 'operations_bancaires'))) return n;
+
+  // Banques : journal propre à chaque compte.
+  const { results: ops } = await q(c, `SELECT o.*, b.journal, b.compte_comptable FROM operations_bancaires o JOIN banques b ON b.id=o.banque_id
+    WHERE ${manque('opb', 'o', 'o.annule=1')} ORDER BY o.id LIMIT 200`).all();
+  for (const o of ops) {
+    const bq = o.compte_comptable, cp = o.compte_contrepartie;
+    await passerAvecExtourne(c, {
+      journal: o.journal, date: o.date, libelle: o.libelle, piece: o.numero, type: 'opb', id: o.id, annule: o.annule, motif: o.motif_annulation,
+      lignes: o.sens === 'E' ? [{ compte: bq, tiers: o.tiers, debit: o.montant, credit: 0 }, { compte: cp, tiers: o.tiers, debit: 0, credit: o.montant }]
+        : [{ compte: cp, tiers: o.tiers, debit: o.montant, credit: 0 }, { compte: bq, tiers: o.tiers, debit: 0, credit: o.montant }],
+    }); n++;
+  }
+  // Ventes : facture émise (411 au débit, produit et taxe au crédit).
+  const { results: facs } = await q(c, `SELECT f.*, t.nom AS client, t.compte AS compte_client, x.compte_collecte FROM factures f JOIN tiers t ON t.id=f.client_id
+    LEFT JOIN taxes x ON x.code=f.taxe WHERE f.emise_at IS NOT NULL AND ${manque('fac', 'f', "f.statut='annulee'")} ORDER BY f.id LIMIT 200`).all();
+  for (const f of facs) {
+    const lignes = [{ compte: f.compte_client || '411', tiers: f.client, debit: f.total_ttc, credit: 0 }, { compte: f.compte_produit, tiers: f.client, debit: 0, credit: f.total_ht }];
+    if (f.total_taxes) lignes.push({ compte: f.compte_collecte || '4431', tiers: f.client, debit: 0, credit: f.total_taxes });
+    await passerAvecExtourne(c, { journal: 'VT', date: f.date_emission, libelle: `Facture ${f.numero} ${f.client} ${f.objet}`, piece: f.numero, type: 'fac', id: f.id, lignes, annule: f.statut === 'annulee', motif: f.motif });
+    n++;
+  }
+  // Achats : facture fournisseur validée (charge et taxe au débit, 401 au crédit).
+  const { results: ffs } = await q(c, `SELECT f.*, t.nom AS fournisseur, t.compte AS compte_frs, x.compte_deductible FROM factures_fournisseurs f JOIN tiers t ON t.id=f.fournisseur_id
+    LEFT JOIN taxes x ON x.code=f.taxe WHERE f.valide_at IS NOT NULL AND ${manque('ff', 'f', "f.statut='annulee'")} ORDER BY f.id LIMIT 200`).all();
+  for (const f of ffs) {
+    const lignes = [{ compte: f.compte_charge, tiers: f.fournisseur, debit: f.total_ht, credit: 0 }];
+    if (f.total_taxes) lignes.push({ compte: f.compte_deductible || '4452', tiers: f.fournisseur, debit: f.total_taxes, credit: 0 });
+    lignes.push({ compte: f.compte_frs || '401', tiers: f.fournisseur, debit: 0, credit: f.total_ttc });
+    await passerAvecExtourne(c, { journal: 'AC', date: f.date_facture, libelle: `Facture ${f.reference} ${f.fournisseur} ${f.nature}`, piece: f.numero, type: 'ff', id: f.id, lignes, annule: f.statut === 'annulee', motif: f.motif });
+    n++;
+  }
+  // Chèques reçus : 513 Chèques à encaisser au débit, contrepartie (client) au crédit ; annulé ou rejeté : extourne.
+  const { results: chq } = await q(c, `SELECT * FROM cheques ch WHERE sens='recu' AND ${manque('chq', 'ch', "ch.statut IN ('annule','rejete')")} ORDER BY id LIMIT 200`).all();
+  for (const h of chq) {
+    await passerAvecExtourne(c, {
+      journal: 'OD', date: h.date_reception || h.created_at.slice(0, 10), libelle: `Chèque reçu n° ${h.numero} ${h.nom_tiers}`, piece: `Chèque ${h.numero}`, type: 'chq', id: h.id,
+      annule: h.statut === 'annule' || h.statut === 'rejete', motif: h.motif_rejet,
+      lignes: [{ compte: '513', tiers: h.nom_tiers, debit: h.montant, credit: 0 }, { compte: h.compte_contrepartie || '411', tiers: h.nom_tiers, debit: 0, credit: h.montant }],
+    }); n++;
+  }
+  return n;
 }
 
 function periode(c) {

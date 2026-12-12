@@ -19,6 +19,11 @@ class Client {
   get(p) { return this.req('GET', p); }
   post(p, b) { return this.req('POST', p, b); }
   put(p, b) { return this.req('PUT', p, b); }
+  async brut(path, octets, nom) {
+    const r = await fetch(BASE + path, { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'x-g7m': '1', 'x-nom': encodeURIComponent(nom), cookie: this.cookie }, body: octets });
+    const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; }
+    return { s: r.status, j, t, h: r.headers };
+  }
 }
 
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
@@ -190,6 +195,118 @@ verif((await anon.get('/api/compta/balance')).s === 401, 'balance fermée sans c
 r = await compta.c.get(`/api/tableau?du=2026-01-01&au=${j}`);
 verif(r.s === 200 && r.j.pas === 'mois' && r.j.serie.length >= 1 && r.j.depenses.some((d) => d.compte === '6055'), 'tableau de bord : série mensuelle et dépenses par nature');
 verif((await compta.c.get('/api/tableau?du=2026-12-10&au=2026-01-01')).s === 400, 'période inversée refusée');
+
+
+console.log('Clients et factures');
+const soldeEco0 = (await compta.c.get('/api/banques')).j.banques.find((b) => b.id === 1).solde;
+const PW = 'MotDePasse2026';
+r = await compta.c.post('/api/clients', { nom: 'Démo Client SARL', niu: 'M0000000000DEMO', delai_paiement: 45 });
+verif(r.s === 201 && r.j.code === 'CLI-0001', 'fiche client CLI-0001 créée');
+const cli = r.j.id;
+verif((await ext.c.post('/api/clients', { nom: 'x' })).s === 403, 'le comptable externe ne crée pas de client');
+r = await compta.c.post('/api/factures', { client_id: cli, objet: 'Prestation démo', taxe: 'EXO', lignes: [{ designation: 'Heures de main-d’œuvre', quantite: 10, prix_unitaire: 15000 }, { designation: 'Déplacement', quantite: 1, prix_unitaire: 50000 }] });
+verif(r.s === 201 && r.j.statut === 'brouillon' && r.j.total_ttc === 200000 && !r.j.numero, 'facture brouillon de 200 000, sans numéro');
+const fac = r.j.id;
+verif((await compta.c.post(`/api/factures/${fac}/paiements`, { montant: 1000, mode: 'especes' })).s === 409, 'pas de paiement sur un brouillon');
+verif((await compta.c.post(`/api/factures/${fac}/soumettre`, {})).j.statut === 'en_attente', 'facture soumise à la Direction');
+verif((await compta.c.post(`/api/factures/${fac}/valider`, { decision: 'valide', password: PW })).s === 403, 'la comptable ne valide pas sa facture');
+r = await dg.c.post(`/api/factures/${fac}/valider`, { decision: 'rejete', commentaire: 'Revoir le libellé', password: PW });
+verif(r.s === 200 && r.j.statut === 'brouillon' && r.j.tour === 2, 'facture rejetée : retour en brouillon');
+await compta.c.post(`/api/factures/${fac}/soumettre`, {});
+r = await dg.c.post(`/api/factures/${fac}/valider`, { decision: 'valide', password: PW });
+const annee = new Date().getFullYear();
+verif(r.s === 200 && r.j.statut === 'emise' && /^001\/\d{2}\/\d{4}$/.test(r.j.numero) && /^G7M-/.test(r.j.code), `facture émise n° ${r.j.numero}, code ${r.j.code}`);
+const facCode = r.j.code;
+r = await anon.get(`/api/verifier?code=${facCode}`);
+verif(r.s === 200 && r.j.trouve && r.j.authentique !== false, 'facture vérifiable publiquement');
+r = await compta.c.get(`/imprimer/facture/${fac}`);
+verif(r.s === 200 && r.t.includes('logo-g7m.png') && r.t.includes('NIU') && r.t.includes(facCode), 'facture imprimable sur papier en-tête avec code');
+verif((await compta.c.post(`/api/factures/${fac}/paiements`, { montant: 300000, mode: 'especes' })).s === 400, 'paiement supérieur au reste refusé');
+r = await compta.c.post(`/api/factures/${fac}/paiements`, { montant: 50000, mode: 'especes', remis_par: 'Démo Payeur' });
+verif(r.s === 201 && r.j.etat === 'partiellement_payee' && r.j.paiements[0].recu_numero, 'paiement espèces 50 000 : reçu émis, facture partiellement payée');
+r = await compta.c.post(`/api/factures/${fac}/paiements`, { montant: 100000, mode: 'virement', banque_id: 1, reference: 'VIR-DEMO-1' });
+verif(r.s === 201 && r.j.reste === 50000, 'virement 100 000 sur Ecobank : reste 50 000');
+r = await compta.c.post(`/api/factures/${fac}/paiements`, { montant: 50000, mode: 'cheque', reference: '0000123', banque_tiree: 'Démo Banque' });
+verif(r.s === 201 && r.j.etat === 'payee', 'chèque reçu 50 000 : facture payée');
+verif((await compta.c.post(`/api/factures/${fac}/annuler`, { motif: 'x', password: PW })).s === 403, 'la comptable ne peut pas annuler une facture émise');
+
+console.log('Chèques et banque');
+r = await compta.c.get('/api/cheques');
+const chq = r.j.cheques.find((x) => x.numero === '0000123');
+verif(chq && chq.statut === 'recu' && chq.sens === 'recu', 'chèque reçu inscrit au registre');
+verif((await compta.c.post(`/api/cheques/${chq.id}/statut`, { statut: 'emis' })).s === 409, 'transition de chèque interdite refusée');
+verif((await compta.c.post(`/api/cheques/${chq.id}/statut`, { statut: 'depose', banque_id: 1 })).s === 200, 'chèque déposé en banque');
+r = await compta.c.post(`/api/cheques/${chq.id}/statut`, { statut: 'encaisse', banque_id: 1 });
+verif(r.s === 200 && r.j.statut === 'encaisse', 'chèque encaissé');
+r = await compta.c.get('/api/banques');
+const eco = r.j.banques.find((b) => b.id === 1);
+verif(eco && eco.solde - soldeEco0 === 150000, `Ecobank : +150 000 (virement + chèque encaissé), lu : ${eco && eco.solde - soldeEco0}`);
+r = await compta.c.post('/api/banques/1/operations', { type: 'frais', libelle: 'Frais de tenue de compte', montant: 5000, compte_contrepartie: '631' });
+verif(r.s === 201 && /^OPB-/.test(r.j.numero), 'frais bancaires saisis');
+verif((await compta.c.post('/api/banques', { nom: 'x', compte_comptable: '5212' })).s === 403, 'seul l’admin ouvre un compte bancaire');
+r = await compta.c.get('/api/banques/1/rapprochement');
+verif(r.s === 200 && r.j.a_releve === false, 'rapprochement : aucun relevé importé, rien de présenté comme rapproché');
+const csv = `Date;Libellé;Débit;Crédit;Référence\n${new Date().toISOString().slice(0, 10).split('-').reverse().join('/')};VIR DEMO CLIENT;;100 000;VIR-DEMO-1\n${new Date().toISOString().slice(0, 10)};AGIOS;2 500;;\n`;
+r = await compta.c.post('/api/banques/1/releves', { contenu: csv, nom_fichier: 'releve-demo.csv' });
+verif(r.s === 201 && r.j.nouvelles === 2, 'relevé CSV importé : 2 lignes');
+r = await compta.c.post('/api/banques/1/releves', { contenu: csv, nom_fichier: 'releve-demo.csv' });
+verif(r.s === 201 && r.j.nouvelles === 0 && r.j.doublons === 2, 'réimport du même relevé : doublons ignorés');
+r = await compta.c.get('/api/banques/1/rapprochement');
+const lv = r.j.lignes.find((l) => l.montant === 100000);
+verif(lv && lv.suggestions.length === 1, 'suggestion de rapprochement pour le virement');
+verif((await compta.c.post('/api/rapprochement', { ligne_id: lv.id, operation_id: lv.suggestions[0].id })).s === 200, 'ligne rapprochée');
+const lag = r.j.lignes.find((l) => l.montant === 2500);
+r = await compta.c.post(`/api/releve-lignes/${lag.id}/operation`, { type: 'agios', compte_contrepartie: '631', libelle: 'Agios' });
+verif(r.s === 201 || r.s === 200, 'opération créée depuis la ligne d’agios du relevé');
+r = await compta.c.get('/api/banques/1/rapprochement');
+verif(r.j.totaux.a_traiter === 0, 'relevé entièrement rapproché');
+
+console.log('Fournisseurs et dépenses');
+r = await compta.c.post('/api/fournisseurs', { nom: 'Démo Fournisseur SA' });
+verif(r.s === 201 && r.j.code === 'FRS-0001', 'fiche fournisseur FRS-0001');
+const frs = r.j.id;
+r = await compta.c.post('/api/fournisseurs-factures', { fournisseur_id: frs, reference: 'F-DEMO-77', date_facture: new Date().toISOString().slice(0, 10), nature: 'Fournitures de bureau', compte_charge: '6055', taxe: 'EXO', total_ht: 80000 });
+verif(r.s === 201 && r.j.requis === 2 && /^FF-\d{4}-0001$/.test(r.j.numero), 'facture fournisseur de 80 000 : deux validations requises');
+const ff = r.j.id;
+verif((await compta.c.post('/api/fournisseurs-factures', { fournisseur_id: frs, reference: 'F-DEMO-77', date_facture: new Date().toISOString().slice(0, 10), nature: 'x', compte_charge: '6055', total_ht: 1 })).s === 409, 'doublon de facture fournisseur refusé');
+verif((await compta.c.post(`/api/fournisseurs-factures/${ff}/reglements`, { montant: 1000, mode: 'especes' })).s === 409, 'aucun règlement avant validation');
+await dg.c.post(`/api/fournisseurs-factures/${ff}/valider`, { decision: 'valide', password: PW });
+r = await dga.c.post(`/api/fournisseurs-factures/${ff}/valider`, { decision: 'valide', password: PW });
+verif(r.s === 200 && r.j.statut === 'validee', 'facture fournisseur validée par DG et DGA');
+r = await compta.c.post(`/api/fournisseurs-factures/${ff}/reglements`, { montant: 30000, mode: 'especes' });
+verif(r.s === 201 && r.j.reglements[0].bon && r.j.etat === 'partiellement_reglee', 'règlement espèces 30 000 : bon de sortie créé');
+r = await compta.c.post(`/api/fournisseurs-factures/${ff}/reglements`, { montant: 50000, mode: 'cheque', banque_id: 1, reference: 'CHQ-E-1' });
+verif(r.s === 201 && r.j.etat === 'reglee', 'chèque émis 50 000 : facture réglée');
+r = await compta.c.get('/api/depenses');
+verif(r.s === 200 && r.j.some((d) => d.origine === 'Facture fournisseur' && d.paiement === 'paye'), 'registre des dépenses : facture fournisseur payée');
+
+console.log('Pièces jointes');
+const pdf = new TextEncoder().encode('%PDF-1.4\n% démo\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF');
+r = await compta.c.brut(`/api/fichiers?categorie=facture_fournisseur&cible_type=ff&cible_id=${ff}`, pdf, 'facture démo.pdf');
+verif(r.s === 201 && r.j.id, 'facture fournisseur scannée jointe (PDF)');
+const fid = r.j.id;
+verif((await compta.c.brut('/api/fichiers?categorie=autre', new TextEncoder().encode('<script>alert(1)</script>'), 'x.html')).s === 400, 'fichier HTML refusé');
+r = await ext.c.get(`/api/fichiers/${fid}/contenu`);
+verif(r.s === 200 && r.h.get('content-type') === 'application/pdf' && r.h.get('content-security-policy')?.includes('sandbox'), 'pièce lisible, servie en bac à sable');
+r = await compta.c.get(`/api/fichiers?cible_type=ff&cible_id=${ff}`);
+verif(r.s === 200 && (r.j.fichiers || r.j).length === 1, 'pièce listée sur la facture');
+
+console.log('Fiscalité et états');
+r = await compta.c.get(`/api/fiscal/echeances?annee=${annee}`);
+verif(r.s === 200 && (r.j.echeances || r.j).some((e) => e.obligation === 'TVA' || e.code === 'TVA'), 'calendrier fiscal calculé');
+verif((await compta.c.put('/api/taxes/TVA18', { taux: 20, source: 'x' })).s === 403, 'la comptable ne modifie pas un taux');
+verif((await admin.put('/api/taxes/TVA18', { taux: 18 })).s === 400, 'taux sans source officielle refusé');
+r = await compta.c.get(`/api/compta/etats?du=${annee}-01-01&au=${j}`);
+verif(r.s === 200, 'états de synthèse disponibles');
+r = await compta.c.get(`/api/compta/balance-auxiliaire?type=clients&du=${annee}-01-01&au=${j}`);
+verif(r.s === 200, 'balance auxiliaire clients');
+r = await ext.c.get(`/api/compta/balance?du=2026-01-01&au=${j}`);
+verif(r.j.equilibre, 'balance générale toujours équilibrée après ventes, banque et achats');
+const b411 = r.j.lignes.find((l) => l.numero === '411'), b401 = r.j.lignes.find((l) => l.numero === '401');
+verif(!b411 || (b411.solde_debiteur || 0) === 0, 'client 411 soldé (facture entièrement payée)');
+verif(!b401 || ((b401.solde_debiteur || 0) === 0 && (b401.solde_crediteur || 0) === 0), 'fournisseur 401 soldé');
+r = await compta.c.get(`/api/tableau?du=2026-01-01&au=${j}`);
+verif(r.s === 200 && r.j.kpi && r.j.kpi.banques === eco.solde - 5000 - 2500 - 50000 && r.j.kpi.factures_emises === 1, `tableau de bord : soldes bancaires et factures (${r.j.kpi && r.j.kpi.banques})`);
 
 console.log('Protection contre les essais de mots de passe');
 const pirate = new Client();

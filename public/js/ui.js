@@ -145,7 +145,7 @@ export function tableau(z, { colonnes, lignes, recherche = true, filtres = [], c
     }
     corps.innerHTML = l.length
       ? l.map((x, i) => `<tr class="${clic ? 'cliquable' : ''} ${x.annule ? 'barre' : ''}" data-r="${lignes.indexOf(x)}" ${clic ? 'tabindex="0"' : ''}>${colonnes.map((c) => `<td class="${c.num ? 'n' : ''} ${c.classe || ''}" data-l="${esc(c.titre)}">${c.rendu ? c.rendu(x) : esc(x[c.cle])}</td>`).join('')}</tr>`).join('')
-      : `<tr class="vide"><td colspan="${colonnes.length}">${esc(q || Object.values(etat.f).some(Boolean) ? 'Aucun résultat pour cette recherche.' : vide)}</td></tr>`;
+      : `<tr class="vide"><td colspan="${colonnes.length}">${esc(q || filtres.some((f) => etat.f[f.cle] && etat.f[f.cle] !== (f.defaut ?? '')) ? 'Aucun résultat pour cette recherche.' : vide)}</td></tr>`;
     const cpt = $('[data-compte]', z);
     if (cpt) cpt.textContent = `${l.length} ligne${l.length > 1 ? 's' : ''}`;
   };

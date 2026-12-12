@@ -1,12 +1,19 @@
 // Pages rendues par le serveur : vérification publique et documents à imprimer (A4, papier en-tête G7M).
 import { esc, fcfa, dateFr, heureFr, lettres } from './lib.js';
 
-const SOCIETE = {
-  nom: 'GROUPE 7M SERVICES SARL',
-  activites: 'Prestations de services off/onshore • Location du personnel • Construction industrielle • Tuyauterie • Soudure • Location de véhicules',
-  pied1: 'Capital : 1 000 000 FCFA • RCCM CG-PNR-01-2016-B12-00884 • NIU M2016110000159132 • Régime fiscal : réel',
-  pied2: 'Siège : Pointe-Noire, KM4, avenue Marien Ngouabi, immeuble Le Kangourou • Tél. +242 05 696 3799 / 06 566 74 16',
-  pied3: 'Ecobank Congo, agence Lumumba • Compte n° 37220020337 • RIB 46 • SWIFT ECOCCGCG • IBAN CG39 30014 00002 37220020337 46',
+// Papier en-tête officiel de Groupe 7M Services (modèle « Papier en-tête G7M.docx »).
+export const SOCIETE = {
+  nom: 'GROUPE 7M SERVICES',
+  activites: [
+    ['Prestation des services OFF/ON', 'Location du Personnel', 'Tuyauterie', 'Soudure'],
+    ['Construction Industrielle', 'Formation', 'Commerce', 'Fourniture des Matériels Industriels'],
+    ['Location Véhicule', 'Poste Autonome Compresseur', 'Travaux Bâtiment'],
+  ],
+  ville: 'POINTE-NOIRE', pays: 'RÉPUBLIQUE DU CONGO',
+  adresse: ['Avenue Marien NGOUABI', 'Immeuble le KANGOUROU, KM4'],
+  tel: '+242 05 696 3799 / 06 566 74 16', email: 'rh.g7mservices@gmail.com',
+  rccm: 'CG/PNR/16B 884', niu: 'M2016110000159132', regime: 'Réel – Division : U.P.E',
+  banque: 'Compte n° : 37220020337 | RIB 46 | Code SWIFT : ECOC CGCG | IBAN : CG39 30014 00002 37220020337 46',
 };
 
 const STATUTS = { en_attente: 'En attente de validation', valide: 'Validé', execute: 'Exécuté', rejete: 'Rejeté', annule: 'Annulé' };
@@ -17,15 +24,21 @@ function gabarit(titre, corps, { impression = false } = {}) {
 <body class="${impression ? 'imp' : 'pub'}">${corps}</body></html>`;
 }
 
-function entete() {
-  return `<header class="ent"><div class="logo">G7M</div><div><div class="soc">${SOCIETE.nom}</div><div class="act">${SOCIETE.activites}</div></div></header>`;
+export function entete() {
+  return `<header class="ent"><img class="ent-logo" src="/logo-g7m.png" alt="Groupe 7M Services">
+    <div class="ent-txt"><div class="soc">${SOCIETE.nom}</div>${SOCIETE.activites.map((l) => `<div class="act">${l.map(esc).join(' <i>•</i> ')}</div>`).join('')}
+    <div class="lieu">${SOCIETE.ville} &nbsp;|&nbsp; ${SOCIETE.pays}</div></div></header>`;
 }
-function pied() {
-  return `<footer class="pied"><div>${SOCIETE.pied1}</div><div>${SOCIETE.pied2}</div><div>${SOCIETE.pied3}</div></footer>`;
+export function pied() {
+  return `<footer class="pied"><div class="pied-cols">
+    <div><b>SIÈGE SOCIAL</b><span>Adresse : ${esc(SOCIETE.adresse[0])}</span><span>${esc(SOCIETE.adresse[1])}</span></div>
+    <div><b>CONTACT</b><span>Tél : ${esc(SOCIETE.tel)}</span><span>Email : ${esc(SOCIETE.email)}</span></div>
+    <div><b>IDENTIFICATION</b><span>RCCM : ${esc(SOCIETE.rccm)}</span><span>NIU : ${esc(SOCIETE.niu)}</span><span>Régime fiscal : ${esc(SOCIETE.regime)}</span></div>
+    </div><div class="pied-banque">${esc(SOCIETE.banque)}</div></footer>`;
 }
 
 export function pageMessage(titre, texte) {
-  return gabarit(titre, `<main class="carte">${entete()}<h1>${esc(titre)}</h1><p>${esc(texte)}</p><p><a href="/">Aller à la plateforme</a></p></main>`);
+  return gabarit(titre, `<main class="carte">${entete()}<h1>${esc(titre)}</h1><p>${esc(texte)}</p><p><a href="/">Aller à la plateforme</a></p>${pied()}</main>`);
 }
 
 // ---------- Vérification publique ----------
@@ -48,7 +61,7 @@ export async function pageVerification(d, code, origin) {
         <dt>Numéro</dt><dd>${esc(d.numero)}</dd>
         <dt>Date</dt><dd>${esc(dateFr(d.date))}</dd>
         ${d.montant ? `<dt>Montant</dt><dd><b>${esc(fcfa(d.montant))}</b></dd>` : ''}
-        ${d.tiers ? `<dt>${d.type === 'RCL' ? 'Client' : 'Bénéficiaire'}</dt><dd>${esc(d.tiers)}</dd>` : ''}
+        ${d.tiers ? `<dt>${d.type === 'RCL' || d.type === 'FAC' ? 'Client' : 'Bénéficiaire'}</dt><dd>${esc(d.tiers)}</dd>` : ''}
         ${d.objet ? `<dt>Objet</dt><dd>${esc(d.objet)}</dd>` : ''}
         <dt>Établi par</dt><dd>${esc(d.etabli_par)}</dd>
         ${sign.map((v) => `<dt>Validé par</dt><dd>${esc(v.nom)}${v.fonction ? `, ${esc(v.fonction)}` : ''}<br><small>le ${esc(heureFr(v.at))}</small></dd>`).join('')}
@@ -59,7 +72,7 @@ export async function pageVerification(d, code, origin) {
   return gabarit('Vérifier un document – Groupe 7M Services', `<main class="carte">${entete()}
     <h1>Vérifier l'authenticité d'un document</h1>
     <p>Chaque pièce validée par Groupe 7M Services porte un code unique et un QR code. Scannez le QR code ou saisissez le code pour vérifier qu'elle est authentique.</p>
-    ${formulaire}${res}<p class="petit">Plateforme de vérification : ${esc(origin)}/verifier</p></main>`);
+    ${formulaire}${res}<p class="petit">Plateforme de vérification : ${esc(origin)}/verifier</p>${pied()}</main>`);
 }
 
 // ---------- Impressions ----------
@@ -92,7 +105,7 @@ function corpsDocument(d) {
   const x = d.data;
   const info = (paires) => `<table class="info">${paires.filter((p) => p[1] !== undefined && p[1] !== '').map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table>`;
   const somme = (m, mot = 'Arrêtée la présente pièce à la somme de') => `<p class="lettres">${mot} : <b>${esc(lettres(m).toUpperCase())} FRANCS CFA</b> (${esc(fcfa(m))}).</p>`;
-  const MODES = { especes: 'Espèces', cheque: 'Chèque', virement: 'Virement' };
+  const MODES = { especes: 'Espèces', cheque: 'Chèque', virement: 'Virement', mobile_money: 'Mobile Money', carte: 'Carte bancaire', autre: 'Autre' };
   switch (d.type) {
     case 'DD':
       return info([['Demandeur', x.demandeur], ['Service', x.service], ['Bénéficiaire', x.beneficiaire], ['Objet', d.objet], ['Nature', x.nature === 'avance' ? 'Avance au personnel (compte 421)' : `Dépense (compte ${x.compte})`], ['Mode de paiement', MODES[x.mode]], ['Justificatif', x.justificatif]]) +
@@ -128,7 +141,7 @@ function corpsDocument(d) {
 
 export function pageDocument(d, sigs, origin, TYPES) {
   const filigrane = d.statut === 'annule' ? 'ANNULÉ' : d.statut === 'rejete' ? 'REJETÉ' : d.statut === 'en_attente' ? 'NON VALIDÉ' : '';
-  const corps = `<div class="barre-imp"><button id="imprimer">Imprimer</button> <a href="/#documents">Retour à la plateforme</a></div>
+  const corps = `<div class="barre-imp"><button id="imprimer">Imprimer</button> <a href="/#/compta/pieces">Retour à la plateforme</a></div>
   <article class="a4">${filigrane ? `<div class="filigrane">${filigrane}</div>` : ''}${entete()}
   <div class="titre"><h1>${esc(TYPES[d.type].nom)}</h1><div class="num">N° <b>${esc(d.numero)}</b><br>Pointe-Noire, le ${esc(dateFr(d.date))}</div></div>
   ${corpsDocument(d)}
@@ -141,7 +154,7 @@ export function pageDocument(d, sigs, origin, TYPES) {
 }
 
 export function pageBrouillard(b, origin) {
-  const corps = `<div class="barre-imp"><button id="imprimer">Imprimer</button> <a href="/#brouillard">Retour à la plateforme</a></div>
+  const corps = `<div class="barre-imp"><button id="imprimer">Imprimer</button> <a href="/#/compta/brouillard">Retour à la plateforme</a></div>
   <article class="a4 paysage">${entete()}
   <div class="titre"><h1>Brouillard de caisse</h1><div class="num">Du ${esc(dateFr(b.du))} au ${esc(dateFr(b.au))}<br>Caisse de la Direction</div></div>
   <table class="lignes"><thead><tr><th>Date</th><th>N° bon</th><th>Libellé</th><th>Compte</th><th>Tiers</th><th>Entrée</th><th>Sortie</th><th>Solde</th></tr></thead>
@@ -154,7 +167,7 @@ export function pageBrouillard(b, origin) {
 }
 
 export function pageAvances(liste, origin) {
-  const corps = `<div class="barre-imp"><button id="imprimer">Imprimer</button> <a href="/#avances">Retour à la plateforme</a></div>
+  const corps = `<div class="barre-imp"><button id="imprimer">Imprimer</button> <a href="/#/compta/avances">Retour à la plateforme</a></div>
   <article class="a4">${entete()}
   <div class="titre"><h1>Fiche de suivi des avances au personnel</h1><div class="num">Situation au ${esc(dateFr(new Date(Date.now() + 3600e3).toISOString()))}</div></div>
   ${liste.map((p) => `<h3>${esc(p.nom)} – reste dû : ${esc(fcfa(p.reste))}</h3>
@@ -163,4 +176,31 @@ export function pageAvances(liste, origin) {
   </tbody><tfoot><tr><th colspan="3">Totaux</th><th class="n">${esc(fcfa(p.avances))}</th><th class="n">${esc(fcfa(p.remboursements))}</th></tr></tfoot></table>`).join('') || '<p>Aucune avance enregistrée.</p>'}
   ${pied()}</article>`;
   return gabarit('Suivi des avances – Groupe 7M Services', corps, { impression: true });
+}
+
+// ---------- Facture client ----------
+export function pageFacture(f, sigs, origin) {
+  const filigrane = f.statut === 'annulee' ? 'ANNULÉE' : f.statut === 'brouillon' ? 'BROUILLON' : f.statut === 'en_attente' ? 'NON VALIDÉE' : '';
+  const n = (v) => esc(String(v).replace('.', ','));
+  const sansTaxe = !f.total_taxes;
+  const signes = f.validations.filter((v) => v.decision === 'valide');
+  const corps = `<div class="barre-imp"><button id="imprimer">Imprimer</button> <a href="/#/compta/factures/${f.id}">Retour à la plateforme</a></div>
+  <article class="a4">${filigrane ? `<div class="filigrane">${filigrane}</div>` : ''}${entete()}
+  <div class="titre"><h1>FACTURE${f.numero ? ` N° ${esc(f.numero)}` : ''}</h1><div class="num">Pointe-Noire, le ${esc(dateFr(f.date_emission))}<br>Échéance : <b>${esc(dateFr(f.date_echeance))}</b></div></div>
+  <section class="fact-tiers"><div><div class="st">Facturé à</div><b>${esc(f.client)}</b>${f.client_adresse ? `<br>${esc(f.client_adresse)}` : ''}${f.client_niu ? `<br>NIU : ${esc(f.client_niu)}` : ''}${f.client_rccm ? `<br>RCCM : ${esc(f.client_rccm)}` : ''}</div>
+    <div>${f.objet ? `<div class="st">Objet</div>${esc(f.objet)}` : ''}${f.reference_client ? `<div class="st" style="margin-top:6px">Référence client</div>${esc(f.reference_client)}` : ''}</div></section>
+  <table class="lignes"><thead><tr><th>Désignation</th><th>Qté</th><th>Unité</th><th>Prix unitaire</th><th>Montant${sansTaxe ? '' : ' HT'}</th></tr></thead><tbody>
+  ${f.lignes.map((l) => `<tr><td>${esc(l.designation)}</td><td class="n">${n(l.quantite)}</td><td>${esc(l.unite)}</td><td class="n">${esc(fcfa(l.prix_unitaire))}</td><td class="n">${esc(fcfa(l.montant_ht))}</td></tr>`).join('')}</tbody>
+  <tfoot>${sansTaxe ? `<tr><th colspan="4">Total</th><th class="n">${esc(fcfa(f.total_ttc))}</th></tr>`
+    : `<tr><th colspan="4">Total HT</th><th class="n">${esc(fcfa(f.total_ht))}</th></tr><tr><th colspan="4">${esc(f.taxe)} (${n(f.taux)} %)</th><th class="n">${esc(fcfa(f.total_taxes))}</th></tr><tr><th colspan="4">Total TTC</th><th class="n">${esc(fcfa(f.total_ttc))}</th></tr>`}</tfoot></table>
+  <p class="lettres">Arrêtée la présente facture à la somme de : <b>${esc(lettres(f.total_ttc).toUpperCase())} FRANCS CFA</b> (${esc(fcfa(f.total_ttc))}).</p>
+  ${f.conditions ? `<p><b>Conditions de paiement :</b> ${esc(f.conditions)}</p>` : ''}
+  <p class="note">Règlement par virement ou chèque à l'ordre de GROUPE 7M SERVICES — ${esc(SOCIETE.banque)}</p>
+  ${f.montant_paye ? `<p class="note">Déjà réglé : ${esc(fcfa(f.montant_paye))} — reste à payer : <b>${esc(fcfa(f.total_ttc - f.montant_paye))}</b></p>` : ''}
+  <section class="sigs"><div class="sig"><div class="st">Établie par</div><div class="sz"></div><div class="sn">${esc(f.etabli_par)}</div></div>
+  ${signes.map((v) => `<div class="sig"><div class="st">Pour la Direction</div><div class="sz">${sigs[v.user_id] && /^data:image\/(png|jpeg);base64,/.test(sigs[v.user_id]) ? `<img src="${esc(sigs[v.user_id])}" alt="Signature">` : ''}</div><div class="sn">${esc(v.nom)}${v.fonction ? ', ' + esc(v.fonction) : ''}</div><div class="sd">${esc(heureFr(v.at))}</div></div>`).join('')}</section>
+  ${f.code ? `<section class="verifb"><img class="qr" src="/qr/${esc(f.code)}.svg" alt="QR code de vérification"><div><div class="code">${esc(f.code)}</div><div>Vérifiez l'authenticité de cette facture en scannant le QR code ou sur <b>${esc(origin)}/verifier</b></div><div class="emp">Empreinte : ${esc(f.empreinte)}</div></div></section>`
+    : '<section class="verifb attente"><b>Facture non émise.</b> Elle n’a pas encore de numéro ni de code de vérification.</section>'}
+  ${pied()}</article>`;
+  return gabarit(`Facture ${f.numero || 'brouillon'} – Groupe 7M Services`, corps, { impression: true });
 }

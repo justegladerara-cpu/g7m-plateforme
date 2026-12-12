@@ -3,6 +3,7 @@ import { $, $$, esc, ic, api, fcfa, nb, dfr, hfr, iso, auj, moisCourt, badge, ST
 import { ctx, saisie, aller } from './contexte.js';
 import { barresGroupees, courbe, barresH, C_ENTREES, C_SORTIES } from './graphiques.js';
 import { CREATIONS, formCreation, NOMS_TYPES } from './caisse.js';
+import { ETATS } from './commun.js';
 
 // ---------- Périodes ----------
 const PERIODES = [['mois', 'Ce mois'], ['trimestre', 'Ce trimestre'], ['annee', 'Cette année'], ['12mois', '12 derniers mois'], ['perso', 'Personnalisée']];
@@ -14,6 +15,7 @@ function bornes(cle) {
   return [iso(new Date(y, m, 1)), auj()];
 }
 const pct = (a, b) => (b ? Math.round(((a - b) / b) * 100) : null);
+// eslint-disable-next-line no-unused-vars
 function ecart(v, avant, bonSiHausse) {
   const p = pct(v, avant);
   if (p === null) return '<span class="delta neutre">Pas de comparaison possible</span>';
@@ -33,22 +35,45 @@ export async function vueTableau(z, { q }) {
   const etiq = (k) => (t.pas === 'jour' ? dfr(k).slice(0, 5) : moisCourt(k));
   const bulle = (k) => (t.pas === 'jour' ? dfr(k) : moisCourt(k));
   const vide = !t.nb_mouvements;
+  const k = t.kpi;
+  const aValiderTotal = k.a_valider_total;
 
-  z.innerHTML = `${entete('Tableau de bord', `Caisse de la Direction et comptabilité · du ${dfr(du)} au ${dfr(au)}`,
+  z.innerHTML = `${entete('Tableau de bord', `Trésorerie, ventes, achats et caisse · du ${dfr(du)} au ${dfr(au)}`,
     `<div class="segment" role="group" aria-label="Période">${PERIODES.map(([k, l]) => `<button class="${k === choix ? 'on' : ''}" data-p="${k}" aria-pressed="${k === choix}">${l}</button>`).join('')}</div>`)}
     <form class="perso" id="perso" ${choix === 'perso' ? '' : 'hidden'}><label>Du <input type="date" name="du" value="${du}" max="${auj()}" required></label><label>Au <input type="date" name="au" value="${au}" max="${auj()}" required></label><button class="btn secondaire" type="submit">Appliquer</button></form>
-    ${t.alertes.length ? `<div class="alertes">${t.alertes.map((x) => `<a class="alerte a-${x.niveau}" href="#/compta/pieces">${ic(x.niveau === 'attention' ? 'alerte' : 'info')}<span>${esc(x.texte)}</span>${ic('fleche')}</a>`).join('')}</div>` : ''}
+    ${t.alertes.length ? `<div class="alertes">${t.alertes.map((x) => `<a class="alerte a-${x.niveau}" href="#/compta/${({ documents: 'pieces' })[x.lien] || x.lien}">${ic(x.niveau === 'attention' ? 'alerte' : 'info')}<span>${esc(x.texte)}</span>${ic('fleche')}</a>`).join('')}</div>` : ''}
     <section class="kpis">
-      <a class="kpi principal" href="#/compta/brouillard"><span class="kpi-l">Solde de caisse actuel</span><span class="kpi-v" data-compte="${t.solde}"></span>
-        <span class="jauge" title="${taux} % du plafond d'encaisse"><span style="width:${taux}%" class="${t.solde > t.plafond_encaisse ? 'trop' : ''}"></span></span><small>${taux} % du plafond d'encaisse (${fcfa(t.plafond_encaisse)})</small></a>
-      <a class="kpi" href="#/compta/brouillard?du=${du}&au=${au}"><span class="kpi-l"><i class="pt" style="background:${C_ENTREES}"></i>Entrées de la période</span><span class="kpi-v" data-compte="${t.entrees}"></span>${ecart(t.entrees, t.precedente.entrees, true)}</a>
-      <a class="kpi" href="#/compta/brouillard?du=${du}&au=${au}"><span class="kpi-l"><i class="pt" style="background:${C_SORTIES}"></i>Sorties de la période</span><span class="kpi-v" data-compte="${t.sorties}"></span>${ecart(t.sorties, t.precedente.sorties, false)}</a>
-      <a class="kpi ${t.a_valider ? 'accent' : ''}" href="#/compta/pieces?statut=en_attente"><span class="kpi-l">${ctx.moi.droits.includes('valider') ? 'À valider par vous' : 'En attente de la Direction'}</span><span class="kpi-v">${ctx.moi.droits.includes('valider') ? t.a_valider : t.en_attente}</span><small>${fcfa(t.en_attente_total)} en attente au total</small></a>
-      <a class="kpi ${t.a_executer ? 'accent' : ''}" href="#/compta/pieces?statut=valide"><span class="kpi-l">Validées, à payer ou déposer</span><span class="kpi-v">${t.a_executer}</span><small>${fcfa(t.a_executer_total)}</small></a>
-      <a class="kpi" href="#/compta/avances"><span class="kpi-l">Avances au personnel en cours</span><span class="kpi-v" data-compte="${t.avances_en_cours}"></span><small>Reste à rembourser</small></a>
+      <a class="kpi principal" href="#/compta/banques"><span class="kpi-l">Trésorerie disponible</span><span class="kpi-v" data-compte="${k.tresorerie}"></span>
+        <small>Caisse ${fcfa(k.caisse)} · banques ${fcfa(k.banques)}</small>
+        <span class="jauge" title="Caisse : ${taux} % du plafond d'encaisse"><span style="width:${taux}%" class="${t.solde > t.plafond_encaisse ? 'trop' : ''}"></span></span><small>Caisse à ${taux} % du plafond (${fcfa(t.plafond_encaisse)})</small></a>
+      <a class="kpi" href="#/compta/brouillard?du=${du}&au=${au}"><span class="kpi-l"><i class="pt" style="background:${C_ENTREES}"></i>Encaissements</span><span class="kpi-v" data-compte="${k.encaissements}"></span><small>Caisse et banques, hors virements internes</small></a>
+      <a class="kpi" href="#/compta/brouillard?du=${du}&au=${au}"><span class="kpi-l"><i class="pt" style="background:${C_SORTIES}"></i>Décaissements</span><span class="kpi-v" data-compte="${k.decaissements}"></span><small>Caisse et banques, hors virements internes</small></a>
+      <a class="kpi" href="#/compta/etats?du=${du}&au=${au}"><span class="kpi-l">Recettes (produits)</span><span class="kpi-v" data-compte="${k.recettes}"></span><small>Comptes de classe 7 de la période</small></a>
+      <a class="kpi" href="#/compta/etats?du=${du}&au=${au}"><span class="kpi-l">Dépenses (charges)</span><span class="kpi-v" data-compte="${k.depenses}"></span><small>Comptes de classe 6 de la période</small></a>
+      <a class="kpi ${aValiderTotal ? 'accent' : ''}" href="#/compta/${t.a_valider || !k.a_valider_total ? 'pieces?statut=en_attente' : 'factures?etat=en_attente'}"><span class="kpi-l">${ctx.moi.droits.includes('valider') ? 'En attente de validation' : 'En attente de la Direction'}</span><span class="kpi-v">${aValiderTotal}</span><small>Pièces de caisse et factures${t.a_valider ? ` · ${t.a_valider} pour vous` : ''}</small></a>
+    </section>
+    <section class="grille-3 synthese">
+      <div class="carte"><div class="carte-tete"><h2>Ventes</h2><a class="lien" href="#/compta/factures">Factures</a></div><ul class="chiffres">
+        <li><a href="#/compta/factures"><span>Factures émises sur la période</span><b>${k.factures_emises}</b></a></li>
+        <li><a href="#/compta/factures?etat=payee"><span>Dont payées</span><b>${k.factures_payees}</b></a></li>
+        <li><a href="#/compta/factures?etat=impayee"><span>Factures impayées (toutes)</span><b>${k.factures_impayees}</b></a></li>
+        <li><a href="#/compta/factures?etat=en_retard"><span>En retard</span><b class="${k.factures_en_retard ? 's' : ''}">${k.factures_en_retard}${k.retard_total ? ` · ${fcfa(k.retard_total)}` : ''}</b></a></li>
+        <li class="fort"><a href="#/compta/balance-auxiliaire?type=clients"><span>Créances clients</span><b>${fcfa(k.creances)}</b></a></li></ul></div>
+      <div class="carte"><div class="carte-tete"><h2>Achats</h2><a class="lien" href="#/compta/fournisseurs-factures">Factures fournisseurs</a></div><ul class="chiffres">
+        <li><a href="#/compta/fournisseurs-factures"><span>Factures reçues sur la période</span><b>${k.ff_recues}</b></a></li>
+        <li><a href="#/compta/fournisseurs-factures?etat=reglee"><span>Dont réglées</span><b>${k.ff_reglees}</b></a></li>
+        <li><a href="#/compta/fournisseurs-factures?etat=a_regler"><span>En attente (validation ou règlement)</span><b>${k.ff_en_attente}</b></a></li>
+        <li><a href="#/compta/depenses"><span>Dépenses sans justificatif</span><b class="${k.a_justifier ? 's' : ''}">${k.a_justifier}${k.a_justifier_total ? ` · ${fcfa(k.a_justifier_total)}` : ''}</b></a></li>
+        <li class="fort"><a href="#/compta/balance-auxiliaire?type=fournisseurs"><span>Dettes fournisseurs</span><b>${fcfa(k.dettes)}</b></a></li></ul></div>
+      <div class="carte"><div class="carte-tete"><h2>Caisse et suivi</h2><a class="lien" href="#/compta/pieces">Pièces</a></div><ul class="chiffres">
+        <li><a href="#/compta/brouillard"><span>Entrées de caisse</span><b>${fcfa(t.entrees)}</b></a></li>
+        <li><a href="#/compta/brouillard"><span>Sorties de caisse</span><b>${fcfa(t.sorties)}</b></a></li>
+        <li><a href="#/compta/pieces?statut=valide"><span>Pièces validées à payer</span><b>${t.a_executer}${t.a_executer_total ? ` · ${fcfa(t.a_executer_total)}` : ''}</b></a></li>
+        <li><a href="#/compta/cheques"><span>Chèques reçus à encaisser</span><b>${k.cheques_recus}${k.cheques_recus_total ? ` · ${fcfa(k.cheques_recus_total)}` : ''}</b></a></li>
+        <li class="fort"><a href="#/compta/avances"><span>Avances au personnel</span><b>${fcfa(k.avances)}</b></a></li></ul></div>
     </section>
     <section class="grille-2">
-      <div class="carte"><div class="carte-tete"><h2>Entrées et sorties</h2><div class="legende"><span><i style="background:${C_ENTREES}"></i>Entrées</span><span><i style="background:${C_SORTIES}"></i>Sorties</span></div>
+      <div class="carte"><div class="carte-tete"><h2>Entrées et sorties de caisse</h2><div class="legende"><span><i style="background:${C_ENTREES}"></i>Entrées</span><span><i style="background:${C_SORTIES}"></i>Sorties</span></div>
         <button class="btn petit" id="vtable" aria-pressed="false">Voir en tableau</button></div><div id="g-barres"></div></div>
       <div class="carte"><div class="carte-tete"><h2>Évolution du solde de caisse</h2></div><div id="g-solde"></div></div>
     </section>
@@ -57,7 +82,7 @@ export async function vueTableau(z, { q }) {
       <div class="carte"><div class="carte-tete"><h2>Pièces de la période</h2></div>
         <ul class="statuts">${Object.entries(STATUTS).map(([k, l]) => `<li><a href="#/compta/pieces?statut=${k}">${badge(k, l)}<b>${statuts[k]?.n || 0}</b><small>${fcfa(statuts[k]?.total || 0)}</small></a></li>`).join('')}</ul>
         ${saisie() ? `<div class="raccourcis"><div class="sous-grp">Actions rapides</div>${CREATIONS.slice(0, 4).map(([k, l]) => `<button class="btn petit" data-creer="${k}">${ic('plus')}${esc(l)}</button>`).join('')}</div>` : ''}</div>
-      <div class="carte"><div class="carte-tete"><h2>Activité récente</h2><a href="#/compta/brouillard" class="lien">Tout voir</a></div><div id="activite"></div></div>
+      <div class="carte"><div class="carte-tete"><h2>Activité récente</h2><a href="#/compta/journal" class="lien">Tout voir</a></div><div id="activite"></div></div>
     </section>`;
 
   $$('[data-compte]', z).forEach((el) => compter(el, Number(el.dataset.compte)));
@@ -88,11 +113,20 @@ export async function vueTableau(z, { q }) {
   if (t.depenses.length) barresH(gd, t.depenses.slice(0, 7).map((d) => ({ etiquette: `${d.compte} · ${d.intitule}`, v: d.total, compte: d.compte })), { clic: (l) => aller(`/compta/grand-livre?compte=${l.compte}&du=${du}&au=${au}`) });
   else gd.innerHTML = etatVide('Aucune dépense', 'Aucune sortie de caisse sur cette période.');
 
+  const ACT = {
+    document: (x) => [`#/compta/pieces/${x.id}`, 'documents', NOMS_TYPES[x.type] || 'Pièce', badge(x.statut)],
+    mouvement: (x) => [x.doc_id ? `#/compta/pieces/${x.doc_id}` : `#/compta/brouillard?du=${x.date}&au=${x.date}`, 'caisse', 'Bon de caisse', null],
+    facture: (x) => [`#/compta/factures/${x.id}`, 'documents', 'Facture client', `<span class="badge b-${esc(x.statut)}">${esc(ETATS[x.statut] || x.statut)}</span>`],
+    paiement: (x) => [`#/compta/factures/${x.facture_id}`, 'caisse', 'Paiement reçu', null],
+    reglement: (x) => [`#/compta/fournisseurs-factures/${x.facture_ff_id}`, 'achats', 'Règlement fournisseur', null],
+    cheque: (x) => [`#/compta/cheques/${x.id}`, 'caisse', `Chèque ${x.sens === 'recu' ? 'reçu' : 'émis'}`, `<span class="badge b-${esc(x.statut)}">${esc(ETATS[x.statut] || x.statut)}</span>`],
+    fichier: (x) => [`/api/fichiers/${x.id}/contenu`, 'documents', 'Pièce jointe', null],
+    validation: (x) => [x.cible_type === 'FAC' ? `#/compta/factures/${x.cible_id}` : x.cible_type === 'FF' ? `#/compta/fournisseurs-factures/${x.cible_id}` : '#/compta/pieces', 'verifier', x.cible_type === 'FAC' ? 'Validation de facture' : 'Validation de facture fournisseur', `<span class="badge b-${x.decision === 'valide' ? 'valide' : 'rejete'}">${x.decision === 'valide' ? 'Validée' : 'Rejetée'}</span>`],
+  };
   $('#activite').innerHTML = t.activite.length ? `<ul class="activite">${t.activite.map((x) => {
-    const lien = x.genre === 'document' ? `#/compta/pieces/${x.id}` : x.doc_id ? `#/compta/pieces/${x.doc_id}` : `#/compta/brouillard?du=${x.date}&au=${x.date}`;
-    const icone = x.genre === 'document' ? 'documents' : 'caisse';
-    const etat = x.genre === 'document' ? badge(x.statut) : x.annule ? badge('annule') : `<span class="montant ${x.sens === 'E' ? 'e' : 's'}">${x.sens === 'E' ? '+' : '−'} ${fcfa(x.montant)}</span>`;
-    return `<li><a href="${lien}"><span class="act-ic ${x.genre}">${ic(icone)}</span><span class="act-txt"><b>${esc(x.numero)}</b> ${esc(x.genre === 'document' ? NOMS_TYPES[x.type] || '' : '')}<small>${esc(x.libelle || '')}</small></span><span class="act-droite">${etat}<small>${hfr(x.at)}</small></span></a></li>`;
+    const [lien, icone, nom, statut] = (ACT[x.genre] || ACT.mouvement)(x);
+    const etat = statut || (x.annule ? badge('annule') : x.montant ? `<span class="montant ${x.sens === 'S' ? 's' : x.sens === 'E' ? 'e' : ''}">${x.sens === 'E' ? '+ ' : x.sens === 'S' ? '− ' : ''}${fcfa(x.montant)}</span>` : '');
+    return `<li><a href="${lien}" ${x.genre === 'fichier' ? 'target="_blank" rel="noopener"' : ''}><span class="act-ic ${x.genre}">${ic(icone)}</span><span class="act-txt"><b>${esc(x.numero || nom)}</b> ${x.numero ? esc(nom) : ''}<small>${esc(x.libelle || '')}</small></span><span class="act-droite">${etat}<small>${hfr(x.at)}</small></span></a></li>`;
   }).join('')}</ul>` : etatVide('Aucune activité', 'Les dernières opérations s’afficheront ici.');
 }
 

@@ -4,6 +4,10 @@ import { ctx, a, saisie, lecteur, aller, routeActuelle } from './contexte.js';
 import { vueTableau, vueJournal, vueGrandLivre, vueBalance, vuePlan } from './compta.js';
 import { vueBrouillard, vuePieces, vueDetail, vueAvances, formCreation, CREATIONS } from './caisse.js';
 import { vueUtilisateurs, vueParametres, vueAudit, vueCompte } from './admin.js';
+import { vueClients, vueFournisseurs, vueFactures, vueFacture, formFacture, vuePaiements, vueFacturesFournisseurs, vueFactureFournisseur, formFF, vueDepenses } from './ventes.js';
+import { vueBanques, vueBanque, vueRapprochement, vueCheques, vueCheque } from './tresorerie.js';
+import { vueDocuments } from './ged.js';
+import { vueFiscalite, vueEtats, vueBalanceAux } from './fiscal.js';
 
 // Départements de l'entreprise. Seule la Comptabilité est en service ; les autres arrivent module par module.
 const DEPARTEMENTS = [
@@ -18,11 +22,18 @@ const DEPARTEMENTS = [
   { cle: 'direction', nom: 'Direction générale', icone: 'direction' },
 ];
 
+// Créations hors caisse proposées par le bouton « Nouveau ».
+const NOUVEAUX = [['facture', 'Facture client', 'Brouillon, validé par la Direction'], ['ff', 'Facture fournisseur', 'Facture reçue, à valider puis régler']];
+
 // Sous-menu de la Comptabilité.
 const MENU_COMPTA = [
   { titre: null, liens: [['/compta/tableau', 'Tableau de bord', 'tableau']] },
+  { titre: 'Ventes', liens: [['/compta/clients', 'Clients'], ['/compta/factures', 'Factures clients'], ['/compta/paiements', 'Paiements reçus']] },
+  { titre: 'Achats et dépenses', liens: [['/compta/fournisseurs', 'Fournisseurs'], ['/compta/fournisseurs-factures', 'Factures fournisseurs'], ['/compta/depenses', 'Registre des dépenses']] },
   { titre: 'Caisse', liens: [['/compta/brouillard', 'Brouillard de caisse'], ['/compta/pieces', 'Pièces de caisse'], ['/compta/avances', 'Avances au personnel']] },
-  { titre: 'Comptabilité générale', liens: [['/compta/journal', 'Journal des écritures'], ['/compta/grand-livre', 'Grand livre'], ['/compta/balance', 'Balance générale'], ['/compta/plan', 'Plan comptable']] },
+  { titre: 'Banque', liens: [['/compta/banques', 'Banques et Mobile Money'], ['/compta/rapprochement', 'Rapprochement'], ['/compta/cheques', 'Registre des chèques']] },
+  { titre: 'Comptabilité générale', liens: [['/compta/journal', 'Journal des écritures'], ['/compta/grand-livre', 'Grand livre'], ['/compta/balance', 'Balance générale'], ['/compta/balance-auxiliaire', 'Balance auxiliaire'], ['/compta/etats', 'États de synthèse'], ['/compta/plan', 'Plan comptable']] },
+  { titre: 'Fiscalité et documents', liens: [['/compta/fiscalite', 'Échéances fiscales'], ['/compta/documents', 'Documents']] },
 ];
 
 const ROUTES = [
@@ -31,6 +42,23 @@ const ROUTES = [
   [/^\/compta\/pieces$/, vuePieces, lecteur, 'Pièces de caisse'],
   [/^\/compta\/pieces\/(\d+)$/, vueDetail, lecteur, 'Pièce de caisse'],
   [/^\/compta\/avances$/, vueAvances, lecteur, 'Avances au personnel'],
+  [/^\/compta\/clients$/, vueClients, lecteur, 'Clients'],
+  [/^\/compta\/factures$/, vueFactures, lecteur, 'Factures clients'],
+  [/^\/compta\/factures\/(\d+)$/, vueFacture, lecteur, 'Facture client'],
+  [/^\/compta\/paiements$/, vuePaiements, lecteur, 'Paiements reçus'],
+  [/^\/compta\/fournisseurs$/, vueFournisseurs, lecteur, 'Fournisseurs'],
+  [/^\/compta\/fournisseurs-factures$/, vueFacturesFournisseurs, lecteur, 'Factures fournisseurs'],
+  [/^\/compta\/fournisseurs-factures\/(\d+)$/, vueFactureFournisseur, lecteur, 'Facture fournisseur'],
+  [/^\/compta\/depenses$/, vueDepenses, lecteur, 'Registre des dépenses'],
+  [/^\/compta\/banques$/, vueBanques, lecteur, 'Banques et Mobile Money'],
+  [/^\/compta\/banques\/(\d+)$/, vueBanque, lecteur, 'Opérations bancaires'],
+  [/^\/compta\/rapprochement(?:\/(\d+))?$/, vueRapprochement, lecteur, 'Rapprochement'],
+  [/^\/compta\/cheques$/, vueCheques, lecteur, 'Registre des chèques'],
+  [/^\/compta\/cheques\/(\d+)$/, vueCheque, lecteur, 'Chèque'],
+  [/^\/compta\/documents$/, vueDocuments, lecteur, 'Documents'],
+  [/^\/compta\/fiscalite$/, vueFiscalite, lecteur, 'Échéances fiscales'],
+  [/^\/compta\/etats$/, vueEtats, lecteur, 'États de synthèse'],
+  [/^\/compta\/balance-auxiliaire$/, vueBalanceAux, lecteur, 'Balance auxiliaire'],
   [/^\/compta\/journal$/, vueJournal, lecteur, 'Journal des écritures'],
   [/^\/compta\/grand-livre$/, vueGrandLivre, lecteur, 'Grand livre'],
   [/^\/compta\/balance$/, vueBalance, lecteur, 'Balance générale'],
@@ -45,11 +73,11 @@ const ROUTES = [
 surErreurs({ nonConnecte: () => { ctx.moi = null; ecranConnexion(); }, changer: () => ecranChangement() });
 
 // ---------- Connexion ----------
-const marque = (titre, sous) => `<div class="marque"><div class="logo">G7M</div><div><b>${esc(titre)}</b><small>${esc(sous)}</small></div></div>`;
+const marque = (titre, sous) => `<div class="marque"><span class="logo-puce"><img src="/logo-g7m.png" alt="Groupe 7M Services"></span><div><b>${esc(titre)}</b><small>${esc(sous)}</small></div></div>`;
 function ecranConnexion() {
   document.title = 'Connexion · G7M ERP';
   $('#app').innerHTML = `<div class="connexion"><div class="cx-cote"><div>${marque('G7M ERP', 'Groupe 7M Services')}<h1>La gestion de l'entreprise, au même endroit.</h1><p>Comptabilité, caisse et validations de la Direction, avec des documents vérifiables par QR code.</p></div><small>Pointe-Noire, République du Congo</small></div>
-    <form class="cx-form" autocomplete="on"><h2>Connexion</h2><p class="sous">Entrez vos identifiants personnels.</p>
+    <form class="cx-form" autocomplete="on"><img class="cx-logo" src="/logo-g7m.png" alt="Groupe 7M Services"><h2>Connexion</h2><p class="sous">Entrez vos identifiants personnels.</p>
       <label for="email">Adresse email</label><input id="email" name="email" type="email" autocomplete="username" required>
       <label for="mdp">Mot de passe</label><input id="mdp" name="password" type="password" autocomplete="current-password" required>
       <p class="err" role="alert"></p><button class="btn primaire large" type="submit">Se connecter</button>
@@ -114,7 +142,7 @@ function coque() {
         <div class="fil" id="fil"></div>
         <div class="haut-actions">
           ${saisie() ? `<div class="deroul"><button class="btn primaire" id="bnouveau" aria-haspopup="menu" aria-expanded="false">${ic('plus')}<span>Nouveau</span></button>
-            <div class="menu" id="mnouveau" role="menu" hidden>${CREATIONS.map(([k, t, s]) => `<button role="menuitem" data-creer="${k}"><b>${esc(t)}</b><small>${esc(s)}</small></button>`).join('')}</div></div>` : ''}
+            <div class="menu" id="mnouveau" role="menu" hidden>${NOUVEAUX.map(([k, t, s]) => `<button role="menuitem" data-nouveau="${k}"><b>${esc(t)}</b><small>${esc(s)}</small></button>`).join('')}<div class="menu-sep">Caisse</div>${CREATIONS.map(([k, t, s]) => `<button role="menuitem" data-creer="${k}"><b>${esc(t)}</b><small>${esc(s)}</small></button>`).join('')}</div></div>` : ''}
           <div class="deroul"><button class="btn-ic cloche" id="bcloche" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">${ic('cloche')}<span class="compteur" id="ncloche" hidden></span></button>
             <div class="menu large" id="mcloche" hidden><div class="menu-titre">Notifications</div><div id="lcloche"><p class="menu-vide">Chargement…</p></div></div></div>
           <div class="deroul"><button class="avatar" id="bmoi" aria-label="Mon compte" aria-haspopup="menu" aria-expanded="false">${esc(initiales(m.nom))}</button>
@@ -140,9 +168,11 @@ function coque() {
     $(b).onclick = (e) => { e.stopPropagation(); const ouvert = !$(mm).hidden; toutFermer(); if (!ouvert) { $(mm).hidden = false; $(b).setAttribute('aria-expanded', 'true'); if (b === '#bcloche') notifications(); } };
   }
   $$('[data-creer]', $('#mnouveau') || document.createElement('div')).forEach((b) => (b.onclick = () => formCreation(b.dataset.creer)));
+  $$('[data-nouveau]', $('#mnouveau') || document.createElement('div')).forEach((b) => (b.onclick = () => ({ facture: formFacture, ff: formFF })[b.dataset.nouveau]()));
   $('#deco').onclick = async () => { await api('/api/deconnexion', { method: 'POST' }).catch(() => {}); ctx.moi = null; ecranConnexion(); };
 }
 
+const LIENS_ALERTE = { documents: 'pieces', factures: 'factures', depenses: 'depenses' };
 // Pastilles du menu et cloche : tirées du tableau de bord (chiffres réels).
 async function notifications() {
   if (!lecteur()) { $('#lcloche').innerHTML = '<p class="menu-vide">Aucune notification.</p>'; return; }
@@ -150,7 +180,7 @@ async function notifications() {
     const t = await api('/api/tableau');
     const cpt = $('#ncloche'); cpt.hidden = !t.alertes.length; cpt.textContent = t.alertes.length;
     $('#lcloche').innerHTML = t.alertes.length
-      ? t.alertes.map((x) => `<a href="#/compta/${x.lien === 'documents' ? 'pieces' : x.lien}" class="notif n-${x.niveau}" data-lien-notif>${ic(x.niveau === 'attention' ? 'alerte' : 'info')}<span>${esc(x.texte)}</span></a>`).join('')
+      ? t.alertes.map((x) => `<a href="#/compta/${LIENS_ALERTE[x.lien] || x.lien}" class="notif n-${x.niveau}" data-lien-notif>${ic(x.niveau === 'attention' ? 'alerte' : 'info')}<span>${esc(x.texte)}</span></a>`).join('')
       : '<p class="menu-vide">Rien à signaler. Tout est à jour.</p>';
     const p = $('[data-pastille="/compta/pieces"]');
     const v = t.a_valider || (saisie() ? t.a_executer : 0);
