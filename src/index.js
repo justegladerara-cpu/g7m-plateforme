@@ -4,6 +4,7 @@ import {
   sha256, rand, hashPwd, checkPwd, codeVerif, fmtCode, motDePasseTemporaire, canon, aujourdhui,
 } from './lib.js';
 import { pageVerification, pageDocument, pageBrouillard, pageAvances, pageMessage } from './pages.js';
+import { amorcer } from './amorce.js';
 import { TYPES, COMPTES_SORTIE, COMPTES_ENTREE, DROITS, DEPARTEMENTS } from './config.js';
 
 class HttpErr extends Error {
@@ -38,6 +39,7 @@ function avecSecu(res) {
 export default {
   async fetch(req, env) {
     try {
+      await amorcer(env);
       return avecSecu(await route(req, env));
     } catch (e) {
       if (e instanceof HttpErr) return avecSecu(json({ erreur: e.message, ...(e.extra || {}) }, e.status));

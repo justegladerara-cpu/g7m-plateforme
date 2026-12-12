@@ -11,7 +11,9 @@
     "run_worker_first": ["/api/*", "/v/*", "/verifier", "/qr/*", "/imprimer/*"]
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "g7m-plateforme", "database_id": "f3b0e250-f9b8-45b2-8653-ac94f72f34e9" }
+    // Pas d'identifiant : la base est créée automatiquement dans le compte Cloudflare au premier déploiement.
+    // Les tables et le premier administrateur sont mis en place par le Worker lui-même (src/amorce.js).
+    { "binding": "DB", "database_name": "g7m-plateforme" }
   ],
   "observability": { "enabled": true }
 }
