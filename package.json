@@ -1,0 +1,20 @@
+{
+  "name": "g7m-plateforme",
+  "version": "0.1.0",
+  "description": "Plateforme de gestion Groupe 7M Services (module caisse)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "db:local": "wrangler d1 execute g7m-plateforme --local --file=schema.sql",
+    "db:distant": "wrangler d1 execute g7m-plateforme --remote --file=schema.sql",
+    "test": "node test/e2e.mjs",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  },
+  "dependencies": {
+    "qrcode-generator": "^1.4.4"
+  },
+  "private": true,
+  "type": "module"
+}

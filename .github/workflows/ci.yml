@@ -1,0 +1,23 @@
+# Tests : à chaque envoi, la plateforme est lancée en local et le parcours complet est vérifié.
+name: Tests
+on: [push, pull_request]
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Base locale et administrateur de test
+        run: |
+          npm run db:local
+          node scripts/creer-admin.mjs admin@test.cg "Admin Test" "Administrateur" "Provisoire123" > /tmp/seed.sql
+          npx wrangler d1 execute g7m-plateforme --local --file=/tmp/seed.sql
+      - name: Parcours complet
+        run: |
+          npx wrangler dev --port 8787 --ip 127.0.0.1 > /tmp/dev.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8787/verifier >/dev/null && break; sleep 1; done
+          npm test || (tail -50 /tmp/dev.log; exit 1)

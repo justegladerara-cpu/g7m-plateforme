@@ -1,0 +1,17 @@
+// Plateforme G7M sur Cloudflare Workers : API + pages serveur (src/), interface statique (public/), base D1.
+{
+  "name": "g7m-plateforme",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/v/*", "/verifier", "/qr/*", "/imprimer/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "g7m-plateforme", "database_id": "f3b0e250-f9b8-45b2-8653-ac94f72f34e9" }
+  ],
+  "observability": { "enabled": true }
+}
