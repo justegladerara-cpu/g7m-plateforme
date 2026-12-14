@@ -20,6 +20,8 @@ import { routesTresorerie } from './compta/tresorerie.js';
 import { routesVentes, chargerFacture, contenuFacture, MODES } from './compta/ventes.js';
 import { routesFichiers } from './compta/fichiers.js';
 import { routesFiscal } from './compta/fiscal.js';
+import { routesImports } from './compta/imports.js';
+import { routesSituation } from './compta/situation.js';
 import { aiguillerPaie } from './paie.js';
 
 const COOKIE = '__Host-g7m';
@@ -232,7 +234,8 @@ async function routeApi(c, p, m) {
   if ((r = p.match(/^\/api\/utilisateurs\/(\d+)\/reinitialiser$/)) && m === 'POST') return reinitialiser(c, +r[1]);
   if ((r = p.match(/^\/api\/utilisateurs\/(\d+)\/signature$/)) && m === 'POST') return signatureUtilisateur(c, +r[1]);
   if (p === '/api/journal' && m === 'GET') return journalApi(c);
-  for (const module of [routesVentes, routesTresorerie, routesFichiers, routesFiscal]) {
+  if (p === '/api/sauvegarde' && m === 'GET') return sauvegarde(c);
+  for (const module of [routesVentes, routesTresorerie, routesFichiers, routesFiscal, routesImports, routesSituation]) {
     const res = await module(c, p, m);
     if (res) return res;
   }
@@ -268,6 +271,17 @@ async function majParametres(c) {
   for (const k of ['seuil_double_signature', 'plafond_depense_especes', 'plafond_encaisse']) {
     if (b[k] !== undefined) maj.push([k, String(entier(b[k], k, { min: 1 }))]);
   }
+  // Facturation : numérotation (pour continuer la série papier de l'année), conditions, délai, date de reprise.
+  if (b.facture_sequence_depart !== undefined) maj.push(['facture_sequence_depart', String(entier(b.facture_sequence_depart, 'Premier numéro de facture', { min: 1, max: 999999 }))]);
+  if (b.facture_format !== undefined) {
+    const f = str(b.facture_format, 40);
+    if (!f.includes('{seq}')) err(400, 'Le format du numéro doit contenir {seq} (le numéro d’ordre)');
+    if (/[{][^}]*[}]/.test(f.replace(/\{(seq|mm|aaaa|aa)\}/g, ''))) err(400, 'Repères autorisés dans le format : {seq}, {mm}, {aaaa}, {aa}');
+    maj.push(['facture_format', f]);
+  }
+  if (b.facture_conditions !== undefined) maj.push(['facture_conditions', str(b.facture_conditions, 500)]);
+  if (b.facture_delai !== undefined) maj.push(['facture_delai', String(entier(b.facture_delai, 'Délai de paiement', { max: 365 }))]);
+  if (b.date_reprise !== undefined) maj.push(['date_reprise', dateValide(b.date_reprise, 'Date de reprise')]);
   if (maj.length) await c.env.DB.batch(maj.map(([k, v]) => q(c, 'INSERT INTO parametres (cle,valeur) VALUES (?,?) ON CONFLICT(cle) DO UPDATE SET valeur=excluded.valeur', k, v)));
   await audit(c, 'parametres', null, Object.fromEntries(maj));
   return json(await params(c));
@@ -342,9 +356,42 @@ async function signatureUtilisateur(c, id) {
   return json({ ok: true });
 }
 async function journalApi(c) {
-  exiger(c, 'admin', 'valider');
-  const { results } = await q(c, 'SELECT j.at, j.action, j.cible, j.detail, j.ip, u.nom FROM journal j LEFT JOIN users u ON u.id=j.user_id ORDER BY j.id DESC LIMIT 300').all();
+  exiger(c, 'admin', 'valider', 'coordination');
+  const sp = c.url.searchParams;
+  const w = [], args = [];
+  if (sp.get('du')) { w.push('j.at >= ?'); args.push(dateValide(sp.get('du'))); }
+  if (sp.get('au')) { w.push('j.at < ?'); args.push(dateValide(sp.get('au')) + 'T99'); }
+  if (sp.get('action')) { w.push('j.action = ?'); args.push(str(sp.get('action'), 60)); }
+  const { results } = await q(c, `SELECT j.at, j.action, j.cible, j.detail, j.ip, u.nom FROM journal j LEFT JOIN users u ON u.id=j.user_id
+    ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY j.id DESC LIMIT 2000`, ...args).all();
   return json(results);
+}
+
+// ---------- Sauvegarde complète (administrateur) ----------
+// Toutes les tables, ligne par ligne, avec le nombre de lignes et une empreinte SHA-256 de chaque table pour vérifier la copie.
+// Les sessions et tentatives de connexion sont exclues ; les fichiers joints seulement avec ?fichiers=1.
+async function sauvegarde(c) {
+  exiger(c, 'admin');
+  const avecFichiers = c.url.searchParams.get('fichiers') === '1';
+  const { results: tables } = await q(c, "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY name").all();
+  const sortie = { application: 'G7M ERP', cree_le: nowIso(), par: c.user.email, tables: {} };
+  for (const { name } of tables) {
+    if (['sessions', 'tentatives'].includes(name) || (name === 'fichier_blocs' && !avecFichiers)) continue;
+    const lignes = [];
+    for (let dernier = -1; ;) {
+      const { results } = await q(c, `SELECT rowid AS _rowid, * FROM "${name}" WHERE rowid > ? ORDER BY rowid LIMIT 500`, dernier).all();
+      for (const r of results) {
+        for (const [k, v] of Object.entries(r)) if (v instanceof ArrayBuffer || ArrayBuffer.isView(v) || Array.isArray(v)) r[k] = { base64: btoa(String.fromCharCode(...new Uint8Array(v.buffer ? v.buffer : v))) };
+        lignes.push(r);
+      }
+      if (results.length < 500) break;
+      dernier = results[results.length - 1]._rowid;
+    }
+    sortie.tables[name] = { lignes: lignes.length, empreinte: await sha256(JSON.stringify(lignes)), donnees: lignes };
+  }
+  await audit(c, 'sauvegarde', null, Object.fromEntries(Object.entries(sortie.tables).map(([k, v]) => [k, v.lignes])));
+  return new Response(JSON.stringify(sortie), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',
+    'content-disposition': `attachment; filename="g7m-sauvegarde-${nowIso().slice(0, 19).replace(/[:T]/g, '-')}.json"` } });
 }
 
 // ---------- Vérification publique ----------

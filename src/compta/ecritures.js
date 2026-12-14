@@ -110,6 +110,69 @@ export async function synchroniser(c) {
       lignes: [{ compte: '513', tiers: h.nom_tiers, debit: h.montant, credit: 0 }, { compte: h.compte_contrepartie || '411', tiers: h.nom_tiers, debit: 0, credit: h.montant }],
     }); n++;
   }
+  n += await synchroniserReprise(c);
+  return n;
+}
+
+// Reprise de l'historique (journal RH) : factures et paiements saisis a posteriori. Les paiements historiques passent par le
+// compte d'attente 471 (et non par la caisse ou la banque, déjà reprises dans leurs soldes d'ouverture) : aucun double comptage.
+async function extourner(c, cle, date, motif) {
+  const e = await q(c, 'SELECT * FROM ecritures WHERE origine_cle=?', cle).first();
+  if (!e) return;
+  const { results: l } = await q(c, 'SELECT * FROM lignes_ecriture WHERE ecriture_id=?', e.id).all();
+  const annul = cle.replace(/^([a-z]+):/, '$1-annul:');
+  await c.env.DB.batch(insertion(c, {
+    journal: e.journal, date: aujourdhui() > date ? aujourdhui() : date, libelle: `Extourne ${e.piece} : ${motif || 'annulation'}`.slice(0, 300), piece: e.piece,
+    origine_type: `${e.origine_type}-annul`, origine_id: e.origine_id, cle: annul, extourne_de: e.id,
+    lignes: l.map((x) => ({ compte: x.compte, tiers: x.tiers, debit: x.credit, credit: x.debit })),
+  }));
+}
+async function synchroniserReprise(c) {
+  // Budget par appel : D1 limite le nombre de requêtes par invocation (50 sur l'offre gratuite). Le reste est passé à l'appel suivant.
+  let n = 0, budget = 30;
+  const { results: fh } = await q(c, `SELECT f.*, t.nom AS client, t.compte AS compte_client, x.compte_collecte FROM factures f JOIN tiers t ON t.id=f.client_id
+    LEFT JOIN taxes x ON x.code=f.taxe WHERE f.origine='historique' AND (
+      NOT EXISTS (SELECT 1 FROM ecritures e WHERE e.origine_cle='fach:' || f.id || ':' || f.tour)
+      OR (f.statut='annulee' AND NOT EXISTS (SELECT 1 FROM ecritures e WHERE e.origine_cle='fach-annul:' || f.id || ':' || f.tour))
+      OR EXISTS (SELECT 1 FROM ecritures e WHERE e.origine_type='fach' AND e.origine_id=f.id AND e.origine_cle<>'fach:' || f.id || ':' || f.tour
+        AND NOT EXISTS (SELECT 1 FROM ecritures e2 WHERE e2.origine_cle=replace(e.origine_cle, 'fach:', 'fach-annul:'))))
+    ORDER BY f.id LIMIT ?`, budget).all();
+  for (const f of fh) {
+    if (budget <= 0) break;
+    // Anciennes versions d'une facture historique corrigée : extournées.
+    const { results: anciennes } = await q(c, `SELECT origine_cle FROM ecritures e WHERE origine_type='fach' AND origine_id=? AND origine_cle<>?
+      AND NOT EXISTS (SELECT 1 FROM ecritures e2 WHERE e2.origine_cle=replace(e.origine_cle, 'fach:', 'fach-annul:'))`, f.id, `fach:${f.id}:${f.tour}`).all();
+    for (const a of anciennes) { await extourner(c, a.origine_cle, f.date_emission, 'facture historique corrigée'); budget -= 2; }
+    const cle = `fach:${f.id}:${f.tour}`;
+    const lignes = [{ compte: f.compte_client || '411', tiers: f.client, debit: f.total_ttc, credit: 0 }, { compte: f.compte_produit, tiers: f.client, debit: 0, credit: f.total_ht }];
+    if (f.total_taxes) lignes.push({ compte: f.compte_collecte || '4431', tiers: f.client, debit: 0, credit: f.total_taxes });
+    await c.env.DB.batch(insertion(c, { journal: 'RH', date: f.date_emission, libelle: `Facture historique ${f.numero} ${f.client} ${f.objet}`.slice(0, 300), piece: f.numero, origine_type: 'fach', origine_id: f.id, cle, lignes }));
+    if (f.statut === 'annulee') { await extourner(c, cle, f.date_emission, f.motif); budget -= 2; }
+    n++; budget -= 2;
+  }
+  const { results: ph } = await q(c, `SELECT p.*, t.nom AS client, f.numero AS facture FROM paiements p JOIN tiers t ON t.id=p.client_id JOIN factures f ON f.id=p.facture_id
+    WHERE p.origine='historique' AND ${manque('paih', 'p', 'p.annule=1')} ORDER BY p.id LIMIT ?`, Math.max(budget, 0)).all();
+  for (const p of ph) {
+    await passerAvecExtourne(c, { journal: 'RH', date: p.date, libelle: `Paiement historique ${p.numero} facture ${p.facture} ${p.client}`, piece: p.numero, type: 'paih', id: p.id, annule: p.annule, motif: p.motif_annulation,
+      lignes: [{ compte: '471', tiers: p.client, debit: p.montant, credit: 0 }, { compte: '411', tiers: p.client, debit: 0, credit: p.montant }] });
+    n++; budget--;
+  }
+  const { results: ffh } = await q(c, `SELECT f.*, t.nom AS fournisseur, t.compte AS compte_frs, x.compte_deductible FROM factures_fournisseurs f JOIN tiers t ON t.id=f.fournisseur_id
+    LEFT JOIN taxes x ON x.code=f.taxe WHERE f.origine='historique' AND ${manque('ffh', 'f', "f.statut='annulee'")} ORDER BY f.id LIMIT ?`, Math.max(budget, 0)).all();
+  for (const f of ffh) {
+    const lignes = [{ compte: f.compte_charge, tiers: f.fournisseur, debit: f.total_ht, credit: 0 }];
+    if (f.total_taxes) lignes.push({ compte: f.compte_deductible || '4452', tiers: f.fournisseur, debit: f.total_taxes, credit: 0 });
+    lignes.push({ compte: f.compte_frs || '401', tiers: f.fournisseur, debit: 0, credit: f.total_ttc });
+    await passerAvecExtourne(c, { journal: 'RH', date: f.date_facture, libelle: `Facture fournisseur historique ${f.reference} ${f.fournisseur} ${f.nature}`, piece: f.numero, type: 'ffh', id: f.id, lignes, annule: f.statut === 'annulee', motif: f.motif });
+    n++; budget--;
+  }
+  const { results: rh } = await q(c, `SELECT r.*, t.nom AS fournisseur FROM reglements r JOIN tiers t ON t.id=r.fournisseur_id
+    WHERE r.origine='historique' AND ${manque('regh', 'r', 'r.annule=1')} ORDER BY r.id LIMIT ?`, Math.max(budget, 0)).all();
+  for (const r of rh) {
+    await passerAvecExtourne(c, { journal: 'RH', date: r.date, libelle: `Règlement historique ${r.numero} ${r.fournisseur}`, piece: r.numero, type: 'regh', id: r.id, annule: r.annule, motif: r.motif_annulation,
+      lignes: [{ compte: '401', tiers: r.fournisseur, debit: r.montant, credit: 0 }, { compte: '471', tiers: r.fournisseur, debit: 0, credit: r.montant }] });
+    n++;
+  }
   return n;
 }
 
