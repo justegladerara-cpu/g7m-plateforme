@@ -1,0 +1,14 @@
+{
+  // Elite Paie en ligne : Worker servi sous /paie par G7M ERP (liaison de service).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "elite-paie-g7m",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "workers_dev": true,
+  "vars": { "NEXT_PUBLIC_TARGET": "cloudflare", "NEXT_PUBLIC_BASE_PATH": "/paie" },
+  "d1_databases": [{ "binding": "DB", "database_name": "elite-paie", "database_id": "1ab8ee5c-26d3-4a3b-8225-1233be6569ac" }],
+  "kv_namespaces": [{ "binding": "FICHIERS", "id": "e44852706b6f482084d449a914b8288f" }],
+  "observability": { "enabled": true }
+}

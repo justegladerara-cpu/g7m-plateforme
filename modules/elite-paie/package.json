@@ -1,0 +1,42 @@
+{
+    "name":  "elite-paie",
+    "version":  "1.0.0",
+    "private":  true,
+    "scripts":  {
+                    "dev":  "next dev -p 3000",
+                    "build":  "next build",
+                    "start":  "next start -p 3000",
+                    "test":  "vitest run",
+                    "seed":  "node --experimental-strip-types scripts/seed.ts",
+                    "cf:build":  "node scripts/cf-build.mjs",
+                    "cf:preview":  "node scripts/cf-build.mjs \u0026\u0026 wrangler dev --port 8787"
+                },
+    "dependencies":  {
+                         "@electric-sql/pglite":  "^0.6.3",
+                         "@fontsource-variable/inter":  "^5.3.2",
+                         "@opennextjs/cloudflare":  "^1.21.0",
+                         "bcryptjs":  "^3.0.3",
+                         "jspdf":  "^4.2.1",
+                         "jspdf-autotable":  "^5.0.9",
+                         "lucide-react":  "^1.91.0",
+                         "next":  "^16.5.1",
+                         "pg":  "^8.23.1",
+                         "react":  "^19.3.1",
+                         "react-dom":  "^19.3.1",
+                         "server-only":  "^0.0.1",
+                         "xlsx":  "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+                         "zod":  "^4.6.7"
+                     },
+    "devDependencies":  {
+                            "@tailwindcss/postcss":  "^4.3.5",
+                            "@types/node":  "^26.6.12",
+                            "@types/pg":  "^8.23.1",
+                            "@types/react":  "^19.3.3",
+                            "@types/react-dom":  "^19.3.0",
+                            "postcss":  "^8.5.35",
+                            "tailwindcss":  "^4.3.5",
+                            "typescript":  "^5.9.3",
+                            "vitest":  "^5.1.2",
+                            "wrangler":  "^4.173.1"
+                        }
+}

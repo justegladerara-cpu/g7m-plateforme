@@ -1,0 +1,189 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+/* ==========================================================================
+   Elite Paie — système de design v2 (« registre financier »)
+   Surfaces claires, filets fins, typographie Inter à chiffres tabulaires,
+   bleu institutionnel pour l'action, marine pour le texte, or réservé à l'identité.
+   Toutes les couleurs, rayons, ombres et durées sont centralisés ici.
+   ========================================================================== */
+@theme {
+  --font-sans: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+
+  /* Marine institutionnel (texte, titres, éléments forts) */
+  --color-ink-950: #08142a;
+  --color-ink-900: #0d1f3c;
+  --color-ink-800: #142b50;
+  --color-ink-700: #1d3a66;
+  --color-ink-600: #2a4b7c;
+
+  /* Bleu de marque (actions, état actif, liens) */
+  --color-brand-50: #eef4ff;
+  --color-brand-100: #dbe6fe;
+  --color-brand-200: #bfd3fd;
+  --color-brand-300: #93b4f8;
+  --color-brand-400: #6190f0;
+  --color-brand-500: #3a6fe0;
+  --color-brand-600: #2456c7;
+  --color-brand-700: #1d45a3;
+  --color-brand-800: #1c3b84;
+  --color-brand-900: #1b3269;
+
+  /* Or discret (identité uniquement) */
+  --color-accent-300: #e3cb8f;
+  --color-accent-400: #d4b26a;
+  --color-accent-500: #b8913f;
+
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --shadow-card: 0 1px 2px rgb(13 31 60 / 0.04);
+  --shadow-raised: 0 2px 4px -1px rgb(13 31 60 / 0.06), 0 10px 24px -6px rgb(13 31 60 / 0.14);
+  --shadow-overlay: 0 24px 56px -12px rgb(8 20 42 / 0.32);
+
+  --animate-fade-up: fade-up 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-fade-in: fade-in 0.16s ease-out both;
+  --animate-pop: pop 0.18s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+  --animate-slide-left: slide-left 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+:root {
+  color-scheme: light;
+  --app-bg: #f7f8fa;
+  --app-text: #0f1b2d;
+  --line: #e4e8ee;
+  --line-soft: #eef1f5;
+  --muted: #667085;
+  --focus: 0 0 0 3px rgb(58 111 224 / 0.25);
+  --dur-fast: 120ms;
+  --dur: 180ms;
+  /* Échelle d'espacement : 4, 8, 16, 24, 32, 48, 64, 96 px */
+  --space-1: 4px; --space-2: 8px; --space-3: 16px; --space-4: 24px;
+  --space-5: 32px; --space-6: 48px; --space-7: 64px; --space-8: 96px;
+}
+
+html { scroll-behavior: smooth; }
+body {
+  background: var(--app-bg);
+  color: var(--app-text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "cv11", "ss03";
+}
+
+::selection { background: rgb(58 111 224 / 0.18); }
+
+/* Focus clavier visible et homogène */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+  border-radius: 8px;
+}
+
+/* Chiffres : alignement tabulaire partout où des montants sont comparés */
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum", "cv11"; }
+/* Montant : la devise est atténuée pour que l'œil lise d'abord le chiffre */
+.cur { color: #8a94a6; font-weight: 400; font-size: 0.8em; margin-left: 0.25em; letter-spacing: 0; }
+
+/* Les éléments de grille peuvent rétrécir : un tableau défilant ne doit jamais élargir la page. */
+.grid > * { min-width: 0; }
+
+/* Barres de défilement discrètes */
+.scroll-thin { scrollbar-width: thin; scrollbar-color: rgb(148 163 184 / 0.5) transparent; }
+.scroll-dark { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.15) transparent; }
+
+/* ---------- Tableaux (registre) ---------- */
+.tbl {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+}
+.tbl thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #fbfcfd;
+  color: #667085;
+  font-weight: 500;
+  font-size: 0.75rem;
+  text-align: left;
+  padding: 0.625rem 1rem;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.tbl tbody td {
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: middle;
+  color: #344054;
+  transition: background-color var(--dur-fast) ease;
+}
+.tbl tbody tr:last-child td { border-bottom: 0; }
+.tbl tbody tr:hover td { background: #f8faff; }
+.tbl tbody tr.is-link { cursor: pointer; }
+.tbl tbody tr.is-selected td { background: #eef4ff; }
+.tbl tfoot td {
+  padding: 0.75rem 1rem;
+  font-weight: 600;
+  color: var(--color-ink-900);
+  background: #fbfcfd;
+  border-top: 1px solid var(--line);
+}
+.tbl .r {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tbl thead th.r { text-align: right; }
+/* Sous-titre de groupe dans un tableau (ex. un mois) */
+.tbl tbody tr.grp td {
+  background: #f7f8fa;
+  color: #475467;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+.tbl tbody tr.grp:hover td { background: #f7f8fa; }
+
+/* ---------- Animations (sobres) ---------- */
+@keyframes fade-up { from { transform: translateY(4px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop { from { transform: translateY(6px) scale(0.99); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+@keyframes slide-left { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.anim-in { animation: var(--animate-pop); }
+.page-in { animation: var(--animate-fade-in); }
+.stagger > * { animation: var(--animate-fade-in); }
+
+.skeleton {
+  border-radius: 6px;
+  background: linear-gradient(90deg, #eef1f5 25%, #e4e8ee 37%, #eef1f5 63%);
+  background-size: 400% 100%;
+  animation: var(--animate-shimmer);
+}
+
+/* Survol des éléments cliquables : seule la bordure change, aucun saut */
+.card-hover { transition: border-color var(--dur) ease, box-shadow var(--dur) ease; }
+.card-hover:hover { border-color: #c9d3e1; box-shadow: 0 1px 3px rgb(13 31 60 / 0.08); }
+
+/* Barre de progression */
+.progress { height: 6px; border-radius: 9999px; background: #eef1f5; overflow: hidden; }
+.progress > span { display: block; height: 100%; border-radius: inherit; background: var(--color-brand-600); transition: width 0.4s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+}
