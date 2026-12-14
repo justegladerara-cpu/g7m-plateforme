@@ -54,3 +54,13 @@ export const direction_ou_admin = () => a('valider') || a('admin');
 export const blocVerif = (code) => (code ? `<div class="carte verif"><h2>Vérification publique</h2><img src="/qr/${esc(code)}.svg" alt="QR code de vérification" width="112" height="112"><p>Code <b class="code">${esc(code)}</b></p><a href="/v/${esc(code)}" target="_blank" rel="noopener" class="lien">Ouvrir la page de vérification</a></div>` : '');
 
 export { $, $$, esc, ic, api, toast, fcfa, nb, dfr, hfr, auj, fenetre, fermerFenetre, formulaire, confirmerPuis };
+
+// Question oui / non dans une fenêtre de l'application (jamais de boîte du navigateur). Renvoie true si la personne confirme.
+export function ouiNon(titre, texteHtml, bouton = 'Confirmer') {
+  return new Promise((res) => {
+    let ok = false;
+    const d = fenetre(titre, `<div class="pile"><p class="texte-conf">${texteHtml}</p><div class="actions"><button type="button" class="btn" data-fermer>Annuler</button><button type="button" class="btn primaire" data-oui>${esc(bouton)}</button></div></div>`);
+    d.querySelector('[data-oui]').onclick = () => { ok = true; fermerFenetre(d); };
+    d.addEventListener('close', () => res(ok));
+  });
+}

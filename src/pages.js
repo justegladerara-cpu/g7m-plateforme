@@ -180,7 +180,10 @@ export function pageAvances(liste, origin) {
 
 // ---------- Facture client ----------
 export function pageFacture(f, sigs, origin) {
-  const filigrane = f.statut === 'annulee' ? 'ANNULÉE' : f.statut === 'brouillon' ? 'BROUILLON' : f.statut === 'en_attente' ? 'NON VALIDÉE' : '';
+  const histo = f.origine === 'historique';
+  const filigrane = f.statut === 'annulee' ? 'ANNULÉE' : f.statut === 'brouillon' ? 'BROUILLON' : f.statut === 'en_attente' ? 'NON VALIDÉE' : histo ? 'COPIE' : '';
+  const avecRemise = f.lignes.some((l) => l.remise_pct);
+  const cols = avecRemise ? 5 : 4;
   const n = (v) => esc(String(v).replace('.', ','));
   const sansTaxe = !f.total_taxes;
   const signes = f.validations.filter((v) => v.decision === 'valide');
@@ -189,17 +192,18 @@ export function pageFacture(f, sigs, origin) {
   <div class="titre"><h1>FACTURE${f.numero ? ` N° ${esc(f.numero)}` : ''}</h1><div class="num">Pointe-Noire, le ${esc(dateFr(f.date_emission))}<br>Échéance : <b>${esc(dateFr(f.date_echeance))}</b></div></div>
   <section class="fact-tiers"><div><div class="st">Facturé à</div><b>${esc(f.client)}</b>${f.client_adresse ? `<br>${esc(f.client_adresse)}` : ''}${f.client_niu ? `<br>NIU : ${esc(f.client_niu)}` : ''}${f.client_rccm ? `<br>RCCM : ${esc(f.client_rccm)}` : ''}</div>
     <div>${f.objet ? `<div class="st">Objet</div>${esc(f.objet)}` : ''}${f.reference_client ? `<div class="st" style="margin-top:6px">Référence client</div>${esc(f.reference_client)}` : ''}</div></section>
-  <table class="lignes"><thead><tr><th>Désignation</th><th>Qté</th><th>Unité</th><th>Prix unitaire</th><th>Montant${sansTaxe ? '' : ' HT'}</th></tr></thead><tbody>
-  ${f.lignes.map((l) => `<tr><td>${esc(l.designation)}</td><td class="n">${n(l.quantite)}</td><td>${esc(l.unite)}</td><td class="n">${esc(fcfa(l.prix_unitaire))}</td><td class="n">${esc(fcfa(l.montant_ht))}</td></tr>`).join('')}</tbody>
-  <tfoot>${sansTaxe ? `<tr><th colspan="4">Total</th><th class="n">${esc(fcfa(f.total_ttc))}</th></tr>`
-    : `<tr><th colspan="4">Total HT</th><th class="n">${esc(fcfa(f.total_ht))}</th></tr><tr><th colspan="4">${esc(f.taxe)} (${n(f.taux)} %)</th><th class="n">${esc(fcfa(f.total_taxes))}</th></tr><tr><th colspan="4">Total TTC</th><th class="n">${esc(fcfa(f.total_ttc))}</th></tr>`}</tfoot></table>
+  <table class="lignes"><thead><tr><th>Désignation</th><th>Qté</th><th>Unité</th><th>Prix unitaire</th>${avecRemise ? '<th>Remise</th>' : ''}<th>Montant${sansTaxe ? '' : ' HT'}</th></tr></thead><tbody>
+  ${f.lignes.map((l) => `<tr><td>${esc(l.designation)}</td><td class="n">${n(l.quantite)}</td><td>${esc(l.unite)}</td><td class="n">${esc(fcfa(l.prix_unitaire))}</td>${avecRemise ? `<td class="n">${l.remise_pct ? `${n(l.remise_pct)} %` : ''}</td>` : ''}<td class="n">${esc(fcfa(l.montant_ht))}</td></tr>`).join('')}</tbody>
+  <tfoot>${f.remise ? `<tr><th colspan="${cols}">Remise</th><th class="n">− ${esc(fcfa(f.remise))}</th></tr>` : ''}${sansTaxe ? `<tr><th colspan="${cols}">Total</th><th class="n">${esc(fcfa(f.total_ttc))}</th></tr>`
+    : `<tr><th colspan="${cols}">Total HT</th><th class="n">${esc(fcfa(f.total_ht))}</th></tr><tr><th colspan="${cols}">${esc(f.taxe)} (${n(f.taux)} %)</th><th class="n">${esc(fcfa(f.total_taxes))}</th></tr><tr><th colspan="${cols}">Total TTC</th><th class="n">${esc(fcfa(f.total_ttc))}</th></tr>`}</tfoot></table>
   <p class="lettres">Arrêtée la présente facture à la somme de : <b>${esc(lettres(f.total_ttc).toUpperCase())} FRANCS CFA</b> (${esc(fcfa(f.total_ttc))}).</p>
   ${f.conditions ? `<p><b>Conditions de paiement :</b> ${esc(f.conditions)}</p>` : ''}
   <p class="note">Règlement par virement ou chèque à l'ordre de GROUPE 7M SERVICES — ${esc(SOCIETE.banque)}</p>
   ${f.montant_paye ? `<p class="note">Déjà réglé : ${esc(fcfa(f.montant_paye))} — reste à payer : <b>${esc(fcfa(f.total_ttc - f.montant_paye))}</b></p>` : ''}
-  <section class="sigs"><div class="sig"><div class="st">Établie par</div><div class="sz"></div><div class="sn">${esc(f.etabli_par)}</div></div>
+  <section class="sigs"><div class="sig"><div class="st">${histo ? 'Saisie par' : 'Établie par'}</div><div class="sz"></div><div class="sn">${esc(f.etabli_par)}</div></div>
   ${signes.map((v) => `<div class="sig"><div class="st">Pour la Direction</div><div class="sz">${sigs[v.user_id] && /^data:image\/(png|jpeg);base64,/.test(sigs[v.user_id]) ? `<img src="${esc(sigs[v.user_id])}" alt="Signature">` : ''}</div><div class="sn">${esc(v.nom)}${v.fonction ? ', ' + esc(v.fonction) : ''}</div><div class="sd">${esc(heureFr(v.at))}</div></div>`).join('')}</section>
   ${f.code ? `<section class="verifb"><img class="qr" src="/qr/${esc(f.code)}.svg" alt="QR code de vérification"><div><div class="code">${esc(f.code)}</div><div>Vérifiez l'authenticité de cette facture en scannant le QR code ou sur <b>${esc(origin)}/verifier</b></div><div class="emp">Empreinte : ${esc(f.empreinte)}</div></div></section>`
+    : histo ? `<section class="verifb attente"><b>Copie d’une facture historique.</b> Facture n° ${esc(f.numero)} établie le ${esc(dateFr(f.date_emission))} hors de GroupSystem, saisie le ${esc(dateFr(String(f.created_at).slice(0, 10)))} par ${esc(f.etabli_par)}. Elle ne porte pas de code de vérification : l’original fait foi.</section>`
     : '<section class="verifb attente"><b>Facture non émise.</b> Elle n’a pas encore de numéro ni de code de vérification.</section>'}
   ${pied()}</article>`;
   return gabarit(`Facture ${f.numero || 'brouillon'} – Groupe 7M Services`, corps, { impression: true });

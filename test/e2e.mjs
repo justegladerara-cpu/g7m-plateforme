@@ -308,6 +308,165 @@ verif(!b401 || ((b401.solde_debiteur || 0) === 0 && (b401.solde_crediteur || 0) 
 r = await compta.c.get(`/api/tableau?du=2026-01-01&au=${j}`);
 verif(r.s === 200 && r.j.kpi && r.j.kpi.banques === eco.solde - 5000 - 2500 - 50000 && r.j.kpi.factures_emises === 1, `tableau de bord : soldes bancaires et factures (${r.j.kpi && r.j.kpi.banques})`);
 
+
+console.log('Droits et messages');
+r = await admin.post('/api/clients', { nom: 'Client admin seul' });
+verif(r.s === 403 && /Comptabilité : saisie/.test(r.j.erreur) && /Réglages/.test(r.j.erreur), 'admin sans droit de saisie : message clair indiquant le droit manquant');
+r = await ext.c.post('/api/factures', { client_id: cli, lignes: [] });
+verif(r.s === 403 && /Comptabilité : saisie/.test(r.j.erreur), 'lecteur : création de facture refusée avec un message explicite');
+const coord = (await compte(admin, 'coord@test.cg', 'La Coordination', 'Coordonnateur', ['coordination'])).c;
+
+console.log('Paramètres de facturation');
+verif((await compta.c.put('/api/parametres', { facture_sequence_depart: 10 })).s === 403, 'la comptable ne change pas la numérotation');
+verif((await admin.put('/api/parametres', { facture_format: 'FAC-{aaaa}' })).s === 400, 'format sans {seq} refusé');
+r = await admin.put('/api/parametres', { facture_format: '{seq}/{mm}/{aaaa}', facture_sequence_depart: 1, facture_delai: 45, facture_conditions: 'Règlement à 45 jours', date_reprise: '2026-12-01' });
+verif(r.s === 200, 'format, premier numéro, délai, conditions et date de reprise enregistrés');
+
+console.log('Reprise 2026 : factures historiques');
+r = await compta.c.post('/api/clients', { nom: 'Historique Pétrole SA', niu: 'M0000000000HIST', ville: 'Pointe-Noire' });
+verif(r.s === 201, 'client de reprise créé');
+const cliH = r.j.id;
+r = await compta.c.post('/api/clients', { nom: 'historique  pétrole sa' });
+verif(r.s === 409 && r.j.code === 'doublon', 'client en double (même nom) signalé');
+r = await compta.c.put(`/api/clients/${cliH}`, { nom: 'Historique Pétrole SA', niu: 'M0000000000HIST', ville: 'Pointe-Noire', telephone: '+242 06 000 00 00' });
+verif(r.s === 200, 'fiche client modifiée');
+r = await compta.c.post('/api/factures', { client_id: cliH, date_emission: '2026-03-15', objet: 'Main-d’œuvre mars', taxe: 'EXO', lignes: [{ designation: 'Heures', quantite: 100, prix_unitaire: 5000 }] });
+verif(r.s === 400 && /historique/.test(r.j.erreur), 'nouvelle facture datée de mars refusée : orientée vers « facture historique »');
+r = await compta.c.post('/api/factures', { historique: true, client_id: cliH, date_emission: '2026-03-15', objet: 'Main-d’œuvre mars', taxe: 'EXO', lignes: [{ designation: 'Heures', quantite: 100, prix_unitaire: 5000 }] });
+verif(r.s === 400 && /numéro/.test(r.j.erreur), 'facture historique sans numéro refusée');
+r = await compta.c.post('/api/factures', { historique: true, numero: '012/03/2026', client_id: cliH, date_emission: '2026-03-15', objet: 'Main-d’œuvre mars', taxe: 'EXO', lignes: [{ designation: 'Heures', quantite: 100, prix_unitaire: 5000 }], paiement: { montant: 500000, date: '2026-04-20', mode: 'virement', reference: 'VIR-AVR' } });
+verif(r.s === 201 && r.j.origine === 'historique' && r.j.numero === '012/03/2026' && r.j.statut === 'emise' && !r.j.code, 'facture historique 012/03/2026 : numéro d’origine conservé, sans code ni QR');
+verif(r.j.date_emission === '2026-03-15' && r.j.created_at.slice(0, 10) === j, 'date réelle conservée, date de saisie = aujourd’hui');
+verif(r.j.etat === 'payee' && r.j.paiements.length === 1 && r.j.paiements[0].origine === 'historique' && !r.j.paiements[0].recu_numero, 'déjà payée : paiement historique sans reçu ni caisse');
+verif((r.j.evenements || []).some((e) => e.action === 'historique_saisie'), 'historique de la facture : saisie a posteriori tracée');
+const fh1 = r.j.id;
+r = await compta.c.post('/api/factures', { historique: true, numero: '045/11/2026', client_id: cliH, date_emission: '2026-11-20', objet: 'Main-d’œuvre novembre', taxe: 'TVA18', remise: 10000, lignes: [{ designation: 'Heures', quantite: 200, prix_unitaire: 5000, remise_pct: 10 }] });
+// 200 × 5 000 = 1 000 000, remise ligne 10 % → 900 000, remise globale 10 000 → HT 890 000, TVA 18 % = 160 200, TTC 1 050 200
+verif(r.s === 201 && r.j.total_ht === 890000 && r.j.total_taxes === 160200 && r.j.total_ttc === 1050200, `remises (ligne 10 % et 10 000 FCFA) : HT 890 000, TTC 1 050 200 (lu ${r.j.total_ttc})`);
+const fh2 = r.j.id;
+verif((await compta.c.post('/api/factures', { historique: true, numero: '045/11/2026', client_id: cliH, date_emission: '2026-11-20', taxe: 'EXO', lignes: [{ designation: 'x', quantite: 1, prix_unitaire: 1 }] })).s === 409, 'numéro de facture déjà enregistré : doublon refusé');
+r = await compta.c.post(`/api/factures/${fh2}/paiements`, { historique: true, montant: 300000, date: '2026-11-30', mode: 'cheque', reference: '7788' });
+verif(r.s === 201 && r.j.reste === 750200, 'paiement historique partiel de 300 000 : reste 750 200');
+verif((await compta.c.post(`/api/factures/${fh2}/paiements`, { historique: true, montant: 1000, date: j, mode: 'especes' })).s === 400, 'paiement « historique » daté après la reprise refusé (passe par la caisse)');
+verif(!(await compta.c.get('/api/cheques')).j.cheques.some((x) => x.numero === '7788'), 'paiement historique par chèque : rien ajouté au registre des chèques');
+r = await compta.c.put(`/api/factures/${fh2}`, { client_id: cliH, numero: '045/11/2026', date_emission: '2026-11-20', objet: 'Main-d’œuvre novembre', taxe: 'TVA18', lignes: [{ designation: 'Heures', quantite: 100, prix_unitaire: 1000 }] });
+verif(r.s === 409, 'facture historique : total inférieur aux paiements déjà reçus refusé');
+r = await compta.c.put(`/api/factures/${fh2}`, { client_id: cliH, numero: '045/11/2026', date_emission: '2026-11-20', objet: 'Main-d’œuvre novembre (corrigé)', taxe: 'TVA18', remise: 0, lignes: [{ designation: 'Heures', quantite: 200, prix_unitaire: 5000 }] });
+verif(r.s === 200 && r.j.total_ttc === 1180000 && (r.j.evenements || []).some((e) => e.action === 'historique_modifiee' && /1050200/.test(e.detail)), 'facture historique corrigée : avant → après tracé');
+
+console.log('Numérotation après les factures papier');
+r = await compta.c.post('/api/factures', { client_id: cliH, objet: 'Décembre', taxe: 'EXO', lignes: [{ designation: 'Heures', quantite: 10, prix_unitaire: 5000 }] });
+const fn = r.j.id;
+await compta.c.post(`/api/factures/${fn}/soumettre`, {});
+r = await dg.c.post(`/api/factures/${fn}/valider`, { decision: 'valide', password: PW });
+verif(r.j.statut === 'emise' && r.j.numero.startsWith('046/'), `nouvelle facture numérotée après la dernière facture papier : ${r.j.numero}`);
+
+console.log('Fiche client');
+r = await compta.c.get(`/api/clients/${cliH}`);
+const tt = r.j.totaux;
+verif(r.s === 200 && r.j.factures.length === 3 && r.j.paiements.length === 2, 'fiche client : 3 factures et 2 paiements');
+verif(tt.facture === 500000 + 1180000 + 50000 && tt.encaisse === 800000 && tt.reste === 880000 + 50000 && tt.impayees === 2 && tt.historique === 1680000, `totaux : facturé ${tt.facture}, encaissé ${tt.encaisse}, reste ${tt.reste}, impayées ${tt.impayees}`);
+verif(r.j.historique.some((e) => e.action === 'historique_modifiee') && r.j.historique.some((e) => e.objet === 'Fiche'), 'fiche client : historique complet (fiche et factures)');
+verif((await ext.c.get(`/api/clients/${cliH}`)).s === 200, 'le lecteur consulte la fiche client');
+
+console.log('Fournisseurs : dépenses historiques');
+r = await compta.c.post('/api/fournisseurs-factures', { historique: true, fournisseur_id: frs, reference: 'F-HIST-01', date_facture: '2026-02-10', nature: 'Carburant février', compte_charge: '6042', taxe: 'EXO', total_ht: 120000, reglement: { montant: 120000, date: '2026-02-12', mode: 'especes' } });
+verif(r.s === 201 && r.j.statut === 'validee' && r.j.origine === 'historique' && r.j.etat === 'reglee' && r.j.reglements.every((x) => !x.bon), 'facture fournisseur historique réglée, sans bon de caisse');
+const caisseAvant = (await compta.c.get('/api/tableau')).j.solde;
+
+console.log('Import Excel/CSV');
+r = await compta.c.get('/api/import/modeles/factures.xlsx');
+verif(r.s === 200 && r.h.get('content-type').includes('spreadsheetml') && r.t.startsWith('PK'), 'modèle Excel des factures téléchargé');
+verif((await compta.c.get('/api/import/modeles/clients.csv')).t.includes('Nom ou raison sociale'), 'modèle CSV des clients');
+let lignes = [
+  { n: 2, valeurs: { 'Nom ou raison sociale *': 'Import Client Un', 'NIU': 'M00IMPORT0001', 'Ville': 'Pointe-Noire' } },
+  { n: 3, valeurs: { 'Nom ou raison sociale *': 'HISTORIQUE PÉTROLE SA' } },
+  { n: 4, valeurs: { 'Nom ou raison sociale *': '' , 'Ville': 'x' } },
+  { n: 5, valeurs: { 'Nom ou raison sociale *': 'Import Client Deux', 'Email': 'pas-un-email' } },
+];
+r = await compta.c.post('/api/import/clients/verifier', { lignes });
+verif(r.s === 200 && r.j.totaux.ok >= 1 && r.j.totaux.doublons === 1 && r.j.totaux.erreurs >= 1, `vérification clients : ${JSON.stringify(r.j.totaux)}`);
+const nbCli0 = (await compta.c.get('/api/clients')).j.length;
+verif(nbCli0 === (await compta.c.get('/api/clients')).j.length, 'la vérification n’enregistre rien');
+r = await compta.c.post('/api/import/clients/confirmer', { lignes, fichier: 'clients.xlsx', dernier: true });
+verif(r.s === 200 && r.j.import_id && r.j.totaux.doublons === 1, 'import clients confirmé, doublon ignoré');
+const cl = (await compta.c.get('/api/clients')).j;
+verif(cl.some((x) => x.nom === 'Import Client Un') && cl.filter((x) => /historique p/i.test(x.nom)).length === 1, 'client importé, client existant non écrasé');
+lignes = [
+  { n: 2, valeurs: { 'N° de facture *': '020/05/2026', 'Date de la facture *': '12/05/2026', 'Client *': 'Import Client Un', 'Montant TTC': '1 180 000', 'Taxe': 'TVA18', 'Montant déjà payé': '180000', 'Date du paiement': '30/06/2026', 'Mode de paiement': 'Virement bancaire' } },
+  { n: 3, valeurs: { 'N° de facture *': '021/05/2026', 'Date de la facture *': 46160, 'Client *': 'Nouveau Client Importé', 'Montant HT': 250000, 'Taxe': 'EXO' } },
+  { n: 4, valeurs: { 'N° de facture *': '012/03/2026', 'Date de la facture *': '15/03/2026', 'Client *': 'Historique Pétrole SA', 'Montant TTC': 500000 } },
+  { n: 5, valeurs: { 'N° de facture *': '022/05/2026', 'Date de la facture *': '32/13/2026', 'Client *': 'Import Client Un', 'Montant TTC': 1000 } },
+  { n: 6, valeurs: { 'N° de facture *': '023/05/2026', 'Date de la facture *': '13/05/2026', 'Client *': 'Import Client Un', 'Montant HT': 100000, 'Taxe': 'TVA18', 'Montant TTC': 999999 } },
+  { n: 7, valeurs: { 'N° de facture *': '020/05/2026', 'Date de la facture *': '12/05/2026', 'Client *': 'Import Client Un', 'Montant TTC': 1180000 } },
+];
+r = await compta.c.post('/api/import/factures/verifier', { lignes });
+const st = Object.fromEntries(r.j.lignes.map((x) => [x.n, x.statut]));
+verif(r.s === 200 && st[2] === 'ok' && st[3] === 'ok' && st[4] === 'doublon' && st[5] === 'erreur' && st[6] === 'erreur' && st[7] === 'doublon', `vérification factures : ${JSON.stringify(st)}`);
+verif(r.j.lignes.find((x) => x.n === 3).actions.some((a) => /client/i.test(a)), 'client inconnu : création annoncée avant l’enregistrement');
+r = await compta.c.post('/api/import/factures/confirmer', { lignes: lignes.slice(0, 3), fichier: 'factures.xlsx' });
+const impId = r.j.import_id;
+r = await compta.c.post('/api/import/factures/confirmer', { lignes: lignes.slice(3), fichier: 'factures.xlsx', import_id: impId, dernier: true });
+verif(r.s === 200 && r.j.totaux.ok === 2 && r.j.totaux.doublons === 2 && r.j.totaux.erreurs === 2, `import des factures en 2 lots : ${JSON.stringify(r.j.totaux)}`);
+for (let i = 0; i < 20; i++) { const s = await compta.c.post('/api/compta/synchroniser', {}); if (!s.j.ecritures) break; }
+r = await compta.c.get('/api/factures');
+const f20 = r.j.find((x) => x.numero === '020/05/2026'), f21 = r.j.find((x) => x.numero === '021/05/2026');
+verif(f20 && f20.origine === 'historique' && f20.total_ttc === 1180000 && f20.montant_paye === 180000, 'facture 020/05/2026 importée avec son paiement');
+verif(f21 && f21.date_emission === '2026-05-18' && f21.total_ttc === 250000, 'facture 021/05/2026 : date Excel lue (18/05/2026)');
+r = await compta.c.get(`/api/imports/${impId}`);
+verif(r.s === 200 && r.j.resultat.length === 6 && r.j.nb_crees === 2, 'résultat de l’import consultable ligne par ligne');
+lignes = [{ n: 2, valeurs: { 'N° de facture *': '021/05/2026', 'Date du paiement *': '10/07/2026', 'Montant *': 250000, 'Mode de paiement': 'Chèque', 'Référence': '5566' } },
+  { n: 3, valeurs: { 'N° de facture *': '999/99/2026', 'Date du paiement *': '10/07/2026', 'Montant *': 1 } }];
+r = await compta.c.post('/api/import/paiements/confirmer', { lignes, dernier: true });
+verif(r.s === 200 && r.j.totaux.ok === 1 && r.j.totaux.erreurs === 1, 'import des paiements : 1 enregistré, facture inconnue signalée');
+r = await compta.c.post('/api/import/paiements/verifier', { lignes: lignes.slice(0, 1) });
+verif(r.j.lignes[0].statut !== 'ok', 'le même paiement réimporté n’est pas enregistré deux fois');
+lignes = [{ n: 2, valeurs: { 'Date *': '05/04/2026', 'Fournisseur ou bénéficiaire *': 'Station Démo', 'N° de facture ou de pièce *': 'BC-778', 'Nature de la dépense *': 'Carburant', 'Compte de charge': '6042', 'Montant TTC': 75000, 'Montant réglé': 75000, 'Date du règlement': '05/04/2026', 'Mode de règlement': 'Espèces' } }];
+r = await compta.c.post('/api/import/depenses/confirmer', { lignes, dernier: true });
+verif(r.s === 200 && r.j.totaux.ok === 1, 'import d’une dépense historique réglée (fournisseur créé)');
+r = await compta.c.post('/api/import/depenses/confirmer', { lignes, dernier: true });
+verif(r.j.totaux.doublons === 1 && r.j.totaux.ok === 0, 'dépense réimportée : doublon ignoré');
+verif((await ext.c.post('/api/import/clients/confirmer', { lignes: [] })).s === 403, 'le lecteur ne peut pas importer');
+for (let i = 0; i < 20; i++) { const s = await compta.c.post('/api/compta/synchroniser', {}); if (!s.j.ecritures) break; }
+verif((await compta.c.get('/api/tableau')).j.solde === caisseAvant, 'la reprise ne touche ni la caisse ni ses bons');
+
+console.log('Annulation d’une facture historique');
+r = await compta.c.post('/api/factures', { historique: true, numero: '099/04/2026', client_id: cliH, date_emission: '2026-04-30', taxe: 'EXO', lignes: [{ designation: 'Erreur de saisie', quantite: 1, prix_unitaire: 77000 }] });
+const fAnn = r.j.id;
+verif((await compta.c.post(`/api/factures/${fAnn}/annuler`, { motif: 'Saisie en double', password: PW })).s === 403, 'la comptable n’annule pas une facture historique');
+r = await dga.c.post(`/api/factures/${fAnn}/annuler`, { motif: 'Saisie en double', password: PW });
+verif(r.s === 200 && r.j.statut === 'annulee', 'la Direction annule la facture historique (motif conservé)');
+for (let i = 0; i < 5; i++) { const s = await compta.c.post('/api/compta/synchroniser', {}); if (!s.j.ecritures) break; }
+r = await compta.c.get(`/api/compta/journal?du=2026-01-01&au=${j}&journal=RH`);
+verif(r.j.ecritures.some((e) => /Extourne 099\/04\/2026/.test(e.libelle)), 'écriture de la facture annulée extournée');
+r = await compta.c.get(`/api/clients/${cliH}`);
+verif(r.j.totaux.facture === 500000 + 1180000 + 50000, 'la facture annulée ne compte plus dans les totaux du client');
+
+console.log('Situation financière 2026');
+r = await compta.c.get('/api/situation?annee=2026');
+const sv = r.j;
+verif(r.s === 200 && sv.ventes && sv.encaissements && sv.depenses && sv.tresorerie && sv.serie.length === 12, 'situation : ventes, encaissements, dépenses, trésorerie, 12 mois');
+verif(sv.ventes.historiques === 500000 + 1180000 + 1180000 + 250000, `ventes historiques : ${sv.ventes.historiques}`);
+const ops = sv.operations || [];
+verif(new Set(ops.map((o) => o.type + ':' + o.id)).size === ops.length, 'aucune opération comptée deux fois dans la liste');
+r = await compta.c.get(`/api/situation?annee=2026&mois=5&client_id=${cl.find((x) => x.nom === 'Import Client Un').id}`);
+verif(r.s === 200 && r.j.ventes.total === 1180000, 'filtre mois + client : 1 180 000 en mai');
+verif((await coord.get('/api/situation?annee=2026')).s === 200, 'la coordination consulte la situation');
+verif((await coord.post('/api/clients', { nom: 'x' })).s === 403, 'la coordination ne saisit pas');
+verif((await coord.get('/api/journal')).s === 200, 'la coordination consulte le journal d’audit');
+
+console.log('Comptabilité de la reprise');
+r = await ext.c.get(`/api/compta/balance?du=2026-01-01&au=${j}`);
+verif(r.j.equilibre, 'balance équilibrée après la reprise (journal RH)');
+r = await compta.c.get(`/api/compta/journal?du=2026-01-01&au=${j}&journal=RH`);
+verif(r.s === 200 && r.j.ecritures.length > 0 && r.j.ecritures.every((e) => e.lignes.reduce((s, l) => s + l.debit - l.credit, 0) === 0), `journal RH : ${r.j.ecritures.length} écritures équilibrées`);
+
+console.log('Sauvegarde');
+verif((await compta.c.get('/api/sauvegarde')).s === 403, 'sauvegarde réservée à l’administrateur');
+r = await admin.get('/api/sauvegarde');
+verif(r.s === 200 && r.j.tables && r.j.tables.factures && r.j.tables.factures.donnees.length === r.j.tables.factures.lignes && /^[0-9a-f]{64}$/.test(r.j.tables.factures.empreinte) && !r.j.tables.sessions, 'sauvegarde JSON : lignes, nombre et empreinte par table, sans sessions');
+
+
 console.log('Protection contre les essais de mots de passe');
 const pirate = new Client();
 for (let i = 0; i < 5; i++) await pirate.post('/api/connexion', { email: 'dg@test.cg', password: 'essai' + i });

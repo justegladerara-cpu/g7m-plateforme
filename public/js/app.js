@@ -4,7 +4,8 @@ import { ctx, a, saisie, lecteur, aller, routeActuelle } from './contexte.js';
 import { vueTableau, vueJournal, vueGrandLivre, vueBalance, vuePlan } from './compta.js';
 import { vueBrouillard, vuePieces, vueDetail, vueAvances, formCreation, CREATIONS } from './caisse.js';
 import { vueUtilisateurs, vueParametres, vueAudit, vueCompte } from './admin.js';
-import { vueClients, vueFournisseurs, vueFactures, vueFacture, formFacture, vuePaiements, vueFacturesFournisseurs, vueFactureFournisseur, formFF, vueDepenses } from './ventes.js';
+import { vueClients, vueFournisseurs, vueFicheClient, vueFicheFournisseur, vueFactures, vueFacture, formFacture, vuePaiements, vueFacturesFournisseurs, vueFactureFournisseur, formFF, vueDepenses } from './ventes.js';
+import { vueImport, vueImportDetail, vueSituation } from './reprise.js';
 import { vueBanques, vueBanque, vueRapprochement, vueCheques, vueCheque } from './tresorerie.js';
 import { vueDocuments } from './ged.js';
 import { vueFiscalite, vueEtats, vueBalanceAux } from './fiscal.js';
@@ -23,17 +24,17 @@ const DEPARTEMENTS = [
 ];
 
 // Créations hors caisse proposées par le bouton « Nouveau ».
-const NOUVEAUX = [['facture', 'Facture client', 'Brouillon, validé par la Direction'], ['ff', 'Facture fournisseur', 'Facture reçue, à valider puis régler']];
+const NOUVEAUX = [['facture', 'Facture client', 'Brouillon, validé par la Direction'], ['fh', 'Facture historique', 'Déjà établie sur papier : garde son numéro et sa date'], ['ff', 'Facture fournisseur', 'Facture reçue, à valider puis régler'], ['ffh', 'Dépense historique', 'Déjà traitée avant GroupSystem']];
 
 // Sous-menu de la Comptabilité.
 const MENU_COMPTA = [
-  { titre: null, liens: [['/compta/tableau', 'Tableau de bord', 'tableau']] },
+  { titre: null, liens: [['/compta/tableau', 'Tableau de bord', 'tableau'], ['/compta/situation', 'Situation financière']] },
   { titre: 'Ventes', liens: [['/compta/clients', 'Clients'], ['/compta/factures', 'Factures clients'], ['/compta/paiements', 'Paiements reçus']] },
   { titre: 'Achats et dépenses', liens: [['/compta/fournisseurs', 'Fournisseurs'], ['/compta/fournisseurs-factures', 'Factures fournisseurs'], ['/compta/depenses', 'Registre des dépenses']] },
   { titre: 'Caisse', liens: [['/compta/brouillard', 'Brouillard de caisse'], ['/compta/pieces', 'Pièces de caisse'], ['/compta/avances', 'Avances au personnel']] },
   { titre: 'Banque', liens: [['/compta/banques', 'Banques et Mobile Money'], ['/compta/rapprochement', 'Rapprochement'], ['/compta/cheques', 'Registre des chèques']] },
   { titre: 'Comptabilité générale', liens: [['/compta/journal', 'Journal des écritures'], ['/compta/grand-livre', 'Grand livre'], ['/compta/balance', 'Balance générale'], ['/compta/balance-auxiliaire', 'Balance auxiliaire'], ['/compta/etats', 'États de synthèse'], ['/compta/plan', 'Plan comptable']] },
-  { titre: 'Fiscalité et documents', liens: [['/compta/fiscalite', 'Échéances fiscales'], ['/compta/documents', 'Documents']] },
+  { titre: 'Fiscalité et documents', liens: [['/compta/fiscalite', 'Échéances fiscales'], ['/compta/documents', 'Documents'], ['/compta/import', 'Importer (Excel / CSV)']] },
 ];
 
 const ROUTES = [
@@ -42,11 +43,16 @@ const ROUTES = [
   [/^\/compta\/pieces$/, vuePieces, lecteur, 'Pièces de caisse'],
   [/^\/compta\/pieces\/(\d+)$/, vueDetail, lecteur, 'Pièce de caisse'],
   [/^\/compta\/avances$/, vueAvances, lecteur, 'Avances au personnel'],
+  [/^\/compta\/situation$/, vueSituation, lecteur, 'Situation financière'],
+  [/^\/compta\/import$/, vueImport, lecteur, 'Importer des données'],
+  [/^\/compta\/import\/(\d+)$/, vueImportDetail, lecteur, "Résultat d'un import"],
   [/^\/compta\/clients$/, vueClients, lecteur, 'Clients'],
+  [/^\/compta\/clients\/(\d+)$/, vueFicheClient, lecteur, 'Fiche client'],
   [/^\/compta\/factures$/, vueFactures, lecteur, 'Factures clients'],
   [/^\/compta\/factures\/(\d+)$/, vueFacture, lecteur, 'Facture client'],
   [/^\/compta\/paiements$/, vuePaiements, lecteur, 'Paiements reçus'],
   [/^\/compta\/fournisseurs$/, vueFournisseurs, lecteur, 'Fournisseurs'],
+  [/^\/compta\/fournisseurs\/(\d+)$/, vueFicheFournisseur, lecteur, 'Fiche fournisseur'],
   [/^\/compta\/fournisseurs-factures$/, vueFacturesFournisseurs, lecteur, 'Factures fournisseurs'],
   [/^\/compta\/fournisseurs-factures\/(\d+)$/, vueFactureFournisseur, lecteur, 'Facture fournisseur'],
   [/^\/compta\/depenses$/, vueDepenses, lecteur, 'Registre des dépenses'],
@@ -65,7 +71,7 @@ const ROUTES = [
   [/^\/compta\/plan$/, vuePlan, lecteur, 'Plan comptable'],
   [/^\/reglages\/utilisateurs$/, vueUtilisateurs, () => a('admin'), 'Utilisateurs'],
   [/^\/reglages\/parametres$/, vueParametres, () => a('admin'), 'Paramètres'],
-  [/^\/reglages\/audit$/, vueAudit, () => a('admin') || a('valider'), "Journal d'audit"],
+  [/^\/reglages\/audit$/, vueAudit, () => a('admin') || a('valider') || a('coordination'), "Journal d'audit"],
   [/^\/compte$/, vueCompte, () => true, 'Mon compte'],
   [/^\/module\/([a-z]+)$/, vueModule, () => true, 'Module'],
 ];
@@ -110,6 +116,7 @@ async function demarrer() {
   try { const r = await api('/api/moi'); ctx.cfg = r.config; ctx.moi = r; }
   catch (e) { if (e.status !== 401) $('#app').innerHTML = `<p class="chargement">${esc(e.message)}</p>`; return; }
   if (ctx.moi.doit_changer) return ecranChangement();
+  dernierControle = Date.now();
   coque();
   afficher();
 }
@@ -122,7 +129,7 @@ const initiales = (n) => String(n || '?').split(/\s+/).map((x) => x[0]).slice(0,
 
 function coque() {
   const m = ctx.moi;
-  const reglages = [['/reglages/utilisateurs', 'Utilisateurs', a('admin')], ['/reglages/parametres', 'Paramètres', a('admin')], ['/reglages/audit', "Journal d'audit", a('admin') || a('valider')]].filter((x) => x[2]);
+  const reglages = [['/reglages/utilisateurs', 'Utilisateurs', a('admin')], ['/reglages/parametres', 'Paramètres', a('admin')], ['/reglages/audit', "Journal d'audit", a('admin') || a('valider') || a('coordination')]].filter((x) => x[2]);
   $('#app').innerHTML = `<div class="coque">
     <aside class="lat" id="nav" aria-label="Menu principal">
       <div class="lat-tete">${marque('G7M ERP', 'Groupe 7M Services')}<button class="btn-ic lat-fermer" id="navfermer" aria-label="Fermer le menu">${ic('fermer')}</button></div>
@@ -151,6 +158,7 @@ function coque() {
               <button role="menuitem" id="deco">${ic('sortie')} Se déconnecter</button></div></div>
         </div>
       </header>
+      ${lecteur() && !saisie() ? `<div class="bandeau-droits" role="note">${ic('info')}<span>${a('valider') ? 'Vous consultez et validez. La saisie (clients, factures, paiements, dépenses) est réservée aux comptes ayant le droit « Comptabilité : saisie ».' : 'Consultation seule : votre compte n’a pas le droit « Comptabilité : saisie ». Pour saisir, demandez-le à l’administrateur (Réglages → Utilisateurs).'}</span></div>` : ''}
       <main id="vue" tabindex="-1"></main>
     </div></div>`;
 
@@ -168,7 +176,7 @@ function coque() {
     $(b).onclick = (e) => { e.stopPropagation(); const ouvert = !$(mm).hidden; toutFermer(); if (!ouvert) { $(mm).hidden = false; $(b).setAttribute('aria-expanded', 'true'); if (b === '#bcloche') notifications(); } };
   }
   $$('[data-creer]', $('#mnouveau') || document.createElement('div')).forEach((b) => (b.onclick = () => formCreation(b.dataset.creer)));
-  $$('[data-nouveau]', $('#mnouveau') || document.createElement('div')).forEach((b) => (b.onclick = () => ({ facture: formFacture, ff: formFF })[b.dataset.nouveau]()));
+  $$('[data-nouveau]', $('#mnouveau') || document.createElement('div')).forEach((b) => (b.onclick = () => ({ facture: () => formFacture(), fh: () => formFacture(null, { historique: true }), ff: () => formFF(), ffh: () => formFF({ historique: true }) })[b.dataset.nouveau]()));
   $('#deco').onclick = async () => { await api('/api/deconnexion', { method: 'POST' }).catch(() => {}); ctx.moi = null; ecranConnexion(); };
 }
 
@@ -212,8 +220,25 @@ async function afficher() {
   try { await rendu(zone, { args, q }); } catch (e) { if (e.status !== 401) zone.innerHTML = `<div class="bandeau rouge">${ic('alerte')}<span>${esc(e.message)}</span></div>`; }
   zone.scrollTop = 0; window.scrollTo(0, 0);
   notifications();
+  verifierProfil();
 }
 window.addEventListener('hashchange', afficher);
+
+// Droits à jour sans recharger la page : relus au retour sur l'onglet et après chaque navigation (sans bloquer l'affichage).
+let dernierControle = 0;
+async function verifierProfil(force = false) {
+  if (!ctx.moi || (!force && Date.now() - dernierControle < 15000)) return;
+  dernierControle = Date.now();
+  try {
+    const r = await api('/api/moi');
+    const avant = [...ctx.moi.droits].sort().join(','), apres = [...r.droits].sort().join(',');
+    ctx.moi = r; ctx.cfg = r.config;
+    if (avant !== apres) { toast('Vos droits ont changé : l’affichage est mis à jour', 'info'); coque(); afficher(); }
+  } catch { /* hors ligne ou déconnecté : géré par api() */ }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) verifierProfil(true); });
+window.addEventListener('focus', () => verifierProfil());
+window.addEventListener('g7m:profil', () => verifierProfil(true));
 window.addEventListener('g7m:rafraichir', () => afficher());
 
 // ---------- Départements en préparation ----------

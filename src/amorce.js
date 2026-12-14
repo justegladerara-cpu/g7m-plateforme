@@ -4,13 +4,8 @@
 import schema from '../schema.sql';
 import { MIGRATIONS } from './migrations.js';
 
-const PREMIER_ADMIN = {
-  email: 'justegladerara@gmail.com',
-  nom: 'Juste',
-  fonction: 'Administrateur',
-  departement: 'Direction générale',
-  pwd: 'pbkdf2$100000$03aUa7swSACgR79ICRUqWA==$zn/zXbQrY+JpZ9EkCpfUBAyhYQF1q5fzS46/CsnZa6E=',
-};
+// Le premier administrateur d'une base vide vient des secrets du Worker (jamais du code publié) :
+// PREMIER_ADMIN_EMAIL et PREMIER_ADMIN_EMPREINTE (empreinte produite par scripts/creer-admin.mjs --empreinte).
 
 let pret = null;
 
@@ -26,15 +21,19 @@ export function amorcer(env) {
     const deja = new Set(faites.map((r) => r.version));
     for (const m of MIGRATIONS) {
       if (deja.has(m.version)) continue;
-      await env.DB.batch(m.sql.map((s) => env.DB.prepare(s)));
+      for (const [table, col, def] of m.colonnes || []) {
+        const { results: cols } = await env.DB.prepare(`PRAGMA table_info(${table})`).all();
+        if (!cols.some((x) => x.name === col)) await env.DB.prepare(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`).run();
+      }
+      if (m.sql.length) await env.DB.batch(m.sql.map((s) => env.DB.prepare(s)));
       if (m.seed) await m.seed(env);
       await env.DB.prepare('INSERT OR IGNORE INTO migrations (version,nom,applied_at) VALUES (?,?,?)').bind(m.version, m.nom, new Date().toISOString()).run();
     }
     const n = await env.DB.prepare('SELECT COUNT(*) n FROM users').first('n');
-    if (n === 0) {
-      const a = PREMIER_ADMIN;
-      await env.DB.prepare("INSERT OR IGNORE INTO users (email,nom,fonction,departement,droits,pwd,actif,doit_changer,created_at) VALUES (?,?,?,?,'admin',?,1,1,?)")
-        .bind(a.email, a.nom, a.fonction, a.departement, a.pwd, new Date().toISOString()).run();
+    if (n === 0 && env.PREMIER_ADMIN_EMAIL && /^pbkdf2\$/.test(env.PREMIER_ADMIN_EMPREINTE || '')) {
+      // Premier compte : administrateur ET comptable (saisie), pour pouvoir travailler tout de suite ; mot de passe à changer.
+      await env.DB.prepare("INSERT OR IGNORE INTO users (email,nom,fonction,departement,droits,pwd,actif,doit_changer,created_at) VALUES (?,?,?,?,'admin,compta.saisie',?,1,1,?)")
+        .bind(String(env.PREMIER_ADMIN_EMAIL).toLowerCase(), 'Administrateur', 'Administrateur', 'Direction générale', env.PREMIER_ADMIN_EMPREINTE, new Date().toISOString()).run();
     }
   })().catch((e) => { pret = null; throw e; });
   return pret;

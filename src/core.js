@@ -26,9 +26,9 @@ export function dateValide(v, nom = 'Date') {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || isNaN(Date.parse(s))) err(400, `${nom} invalide`);
   return s;
 }
-export async function lireCorps(c) {
+export async function lireCorps(c, max = 600000) {
   const t = await c.req.text();
-  if (t.length > 600000) err(413, 'Requête trop volumineuse');
+  if (t.length > max) err(413, 'Requête trop volumineuse');
   try { return t ? JSON.parse(t) : {}; } catch { err(400, 'Requête illisible'); }
 }
 
@@ -48,12 +48,35 @@ export async function solde(c, jusqua) {
     : await q(c, "SELECT COALESCE(SUM(CASE sens WHEN 'E' THEN montant ELSE -montant END),0) s FROM mouvements WHERE annule=0").first('s');
   return p.solde_ouverture + r;
 }
+// Historique d'un objet (facture, client, paiement…) : qui, quand, quoi. S'ajoute au journal d'audit général.
+export async function evenement(c, cible_type, cible_id, action, detail = '') {
+  await q(c, 'INSERT INTO evenements (cible_type,cible_id,at,user_id,nom,action,detail) VALUES (?,?,?,?,?,?,?)',
+    cible_type, cible_id, nowIso(), c.user?.id ?? null, c.user?.nom || '', action, str(typeof detail === 'string' ? detail : JSON.stringify(detail), 2000)).run();
+}
+export async function evenements(c, cible_type, ids) {
+  const liste = (Array.isArray(ids) ? ids : [ids]).filter((x) => x != null);
+  if (!liste.length) return [];
+  // Par paquets de 90 : D1 accepte au plus 100 paramètres par requête.
+  const tout = [];
+  for (let i = 0; i < liste.length; i += 90) {
+    const part = liste.slice(i, i + 90);
+    const { results } = await q(c, `SELECT cible_type, cible_id, at, nom, action, detail FROM evenements WHERE cible_type=? AND cible_id IN (${part.map(() => '?').join(',')}) ORDER BY id`, cible_type, ...part).all();
+    tout.push(...results);
+  }
+  return tout;
+}
+// Date de reprise : les opérations antérieures sont « historiques » et ne touchent ni la caisse ni les banques.
+export async function dateReprise(c) {
+  return (await q(c, "SELECT valeur FROM parametres WHERE cle='date_reprise'").first('valeur')) || '2026-12-01';
+}
+
 export async function audit(c, action, cible, detail) {
   await q(c, 'INSERT INTO journal (at,user_id,action,cible,detail,ip) VALUES (?,?,?,?,?,?)',
     nowIso(), c.user?.id ?? null, action, cible ?? null, detail ? str(typeof detail === 'string' ? detail : JSON.stringify(detail), 2000) : null, c.ip).run();
 }
 
 
+const NOMS_DROITS = { admin: 'Administrateur', valider: 'Direction', coordination: 'Coordination administrative', 'compta.saisie': 'Comptabilité : saisie', 'compta.lecture': 'Comptabilité : consultation' };
 export const a = (c, d) => c.user?.droitsSet.has(d);
 // Lecture de la comptabilité : comptable, consultation, Direction, Coordonnateur administratif, administrateur.
 export const LECTEURS = ['compta.lecture', 'compta.saisie', 'caisse.lecture', 'caisse.saisie', 'valider', 'coordination', 'admin'];
@@ -61,11 +84,11 @@ export const lecteurCaisse = (c) => LECTEURS.some((d) => a(c, d));
 export const saisie = (c) => a(c, 'compta.saisie') || a(c, 'caisse.saisie');
 export function exigerSaisie(c) {
   if (!c.user) err(401, 'Connexion requise');
-  if (!saisie(c)) err(403, "Seule la comptabilité peut saisir cette opération");
+  if (!saisie(c)) err(403, "Votre compte n'a pas le droit « Comptabilité : saisie ». Demandez à l'administrateur de l'ajouter (Réglages → Utilisateurs).", { code: 'droit', droit: 'compta.saisie' });
 }
 export function exiger(c, ...droits) {
   if (!c.user) err(401, 'Connexion requise');
-  if (!droits.some((d) => a(c, d))) err(403, "Vous n'avez pas le droit de faire cette action");
+  if (!droits.some((d) => a(c, d))) err(403, `Vous n'avez pas le droit de faire cette action (droit requis : ${droits.map((d) => NOMS_DROITS[d] || d).join(' ou ')}).`, { code: 'droit', droit: droits.join(',') });
 }
 export function exigerLecture(c) {
   if (!c.user) err(401, 'Connexion requise');

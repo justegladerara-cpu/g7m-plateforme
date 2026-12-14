@@ -140,4 +140,36 @@ export const MIGRATIONS = [
       }
     },
   },
+  {
+    version: 3,
+    nom: 'Reprise 2026 : factures et paiements historiques, remises, imports Excel/CSV, historique des modifications',
+    // Colonnes ajoutées seulement si elles manquent (voir src/amorce.js) : rien n'est supprimé ni réécrit.
+    colonnes: [
+      ['factures', 'origine', "TEXT NOT NULL DEFAULT 'nouvelle'"],
+      ['factures', 'remise', 'INTEGER NOT NULL DEFAULT 0'],
+      ['factures', 'import_id', 'INTEGER'],
+      ['facture_lignes', 'remise_pct', 'REAL NOT NULL DEFAULT 0'],
+      ['paiements', 'origine', "TEXT NOT NULL DEFAULT 'nouvelle'"],
+      ['paiements', 'import_id', 'INTEGER'],
+      ['factures_fournisseurs', 'origine', "TEXT NOT NULL DEFAULT 'nouvelle'"],
+      ['factures_fournisseurs', 'import_id', 'INTEGER'],
+      ['reglements', 'origine', "TEXT NOT NULL DEFAULT 'nouvelle'"],
+      ['reglements', 'import_id', 'INTEGER'],
+      ['tiers', 'ville', "TEXT NOT NULL DEFAULT ''"],
+      ['tiers', 'import_id', 'INTEGER'],
+    ],
+    sql: [
+      `CREATE TABLE IF NOT EXISTS imports (id INTEGER PRIMARY KEY, type TEXT NOT NULL, fichier TEXT NOT NULL DEFAULT '',
+        nb_lignes INTEGER NOT NULL DEFAULT 0, nb_crees INTEGER NOT NULL DEFAULT 0, nb_ignores INTEGER NOT NULL DEFAULT 0,
+        resultat TEXT NOT NULL DEFAULT '[]', created_by INTEGER, created_at TEXT NOT NULL)`,
+      `CREATE TABLE IF NOT EXISTS evenements (id INTEGER PRIMARY KEY, cible_type TEXT NOT NULL, cible_id INTEGER NOT NULL,
+        at TEXT NOT NULL, user_id INTEGER, nom TEXT NOT NULL DEFAULT '', action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '')`,
+      'CREATE INDEX IF NOT EXISTS evenements_cible ON evenements (cible_type, cible_id)',
+      'CREATE INDEX IF NOT EXISTS factures_client ON factures (client_id)',
+      'CREATE INDEX IF NOT EXISTS paiements_facture ON paiements (facture_id)',
+      "INSERT OR IGNORE INTO journaux (code, intitule, type, compte) VALUES ('RH', 'Reprise de l''historique (opérations antérieures au démarrage)', 'od', NULL)",
+      // Date de reprise : avant elle, les opérations sont « historiques » (déjà dans les soldes d'ouverture de caisse et de banque).
+      "INSERT OR IGNORE INTO parametres (cle, valeur) VALUES ('date_reprise', COALESCE((SELECT valeur FROM parametres WHERE cle='date_ouverture'), '2026-12-01')), ('facture_format', '{seq}/{mm}/{aaaa}')",
+    ],
+  },
 ];

@@ -58,3 +58,33 @@ Mise en ligne : relier ce dépôt dans Cloudflare (Workers & Pages > Workers Bui
 - Comptabilité générale : chaque bon de caisse produit une écriture du journal CA (`src/compta/ecritures.js`) ; une annulation produit
   une extourne. Grand livre, balance et exports CSV sous `/api/compta/*`.
 - Droits : `admin`, `valider` (DG / DGA), `coordination`, `compta.saisie`, `compta.lecture` (les anciens `caisse.*` sont convertis).
+
+## Premier administrateur (base vide)
+
+Aucun identifiant n'est écrit dans le code. Sur une base sans utilisateur, le Worker crée le premier administrateur à partir de
+deux secrets du Worker : `PREMIER_ADMIN_EMAIL` et `PREMIER_ADMIN_EMPREINTE` (empreinte du mot de passe provisoire, obtenue avec
+`node scripts/creer-admin.mjs --empreinte "MotDePasseProvisoire"`). Ce compte reçoit les droits administrateur et saisie, et doit
+changer son mot de passe à la première connexion. Sur une base qui a déjà des utilisateurs, ces secrets sont ignorés.
+
+## Reprise des données 2026 (migration 3)
+
+- **Date de reprise** (Réglages → Paramètres, par défaut la date d'ouverture de la caisse) : avant elle, les opérations sont
+  « historiques ». Elles sont déjà comprises dans les soldes d'ouverture de la caisse et des banques : un paiement ou un
+  règlement historique solde la facture mais ne crée ni reçu, ni bon de caisse, ni opération bancaire (aucun double comptage).
+- **Facture historique** : garde son numéro d'origine et sa date réelle, statut émise, sans code ni QR (`origine='historique'`).
+  La date de saisie et l'auteur sont conservés ; une correction est tracée (avant → après) dans `evenements` et le journal d'audit.
+  Écritures du journal **RH** : 411/7xx/443 (facture, clé versionnée `fach:id:tour`), 471/411 (paiement), 6xx/445/401
+  (dépense), 401/471 (règlement). Le compte 471 sert de contrepartie aux soldes déjà repris.
+- **Nouvelle facture** : circuit inchangé (brouillon → Direction → numéro + QR). Une nouvelle facture datée d'avant la reprise est
+  refusée (elle doit être saisie comme historique). La numérotation suit le format paramétré (`{seq}/{mm}/{aaaa}` par défaut),
+  continue après le plus grand numéro des factures historiques de l'année et saute tout numéro déjà pris.
+- **Remises** : remise en % par ligne et remise globale en FCFA, appliquées au HT avant la taxe.
+- **Import Excel / CSV** (`/compta/import`) : clients, fournisseurs, factures historiques (avec paiement), paiements historiques,
+  dépenses historiques (avec règlement). Modèle téléchargeable, vérification sans enregistrement (prêtes / doublons / erreurs,
+  fiches à créer annoncées), confirmation par lots de 100 lignes, résultat consultable ligne par ligne. Un doublon n'est jamais écrasé.
+- **Situation financière** (`/compta/situation`) : filtres année, mois, client, fournisseur, type d'opération, origine et statut.
+- **Sauvegarde** : `GET /api/sauvegarde` (administrateur) renvoie toutes les tables en JSON avec, pour chacune, le nombre de lignes et
+  une empreinte SHA-256 (`?fichiers=1` pour inclure les pièces jointes).
+
+Tests : `npm test` (parcours API complet, 196 vérifications) puis, sur la même base, `node test/interface.mjs` (parcours dans un vrai
+navigateur avec Playwright : facture historique, remises, import d'un fichier Excel, fiche client, paramètres, mot de passe provisoire).

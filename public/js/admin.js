@@ -10,7 +10,17 @@ const NOMS_DROITS_COURTS = { admin: 'Administrateur', valider: 'Direction', coor
 // ---------- Utilisateurs ----------
 export async function vueUtilisateurs(z) {
   const l = await api('/api/utilisateurs');
-  z.innerHTML = `${entete('Utilisateurs', "Chaque personne a son propre accès. Les droits décident de ce qu'elle voit et fait. La Direction valide avec son mot de passe, et sa signature scannée est apposée sur les pièces.", `<button class="btn primaire" id="nouv">${ic('plus')}Ajouter un utilisateur</button>`)}<div class="carte" id="tu"></div>`;
+  const actifs = l.filter((u) => u.actif);
+  const saisie = actifs.filter((u) => u.droits.includes('compta.saisie') || u.droits.includes('caisse.saisie'));
+  const dirSig = actifs.filter((u) => u.droits.includes('valider') && u.a_signature);
+  const alertes = [
+    ...(!saisie.length ? ['Aucun compte actif n’a le droit « Comptabilité : saisie » : personne ne peut créer de client, de facture, de paiement ni de dépense. Cochez ce droit pour la ou le comptable.'] : []),
+    ...(dirSig.length < 2 ? [`${dirSig.length ? 'Un seul membre' : 'Aucun membre'} de la Direction n’a de signature enregistrée. Il en faut au moins deux : une facture n’est jamais validée par la personne qui l’a établie, et les montants au-delà du seuil demandent deux signatures.`] : []),
+  ];
+  z.innerHTML = `${entete('Utilisateurs', "Chaque personne a son propre accès. Les droits décident de ce qu'elle voit et fait. La Direction valide avec son mot de passe, et sa signature scannée est apposée sur les pièces.", `<button class="btn primaire" id="nouv">${ic('plus')}Ajouter un utilisateur</button>`)}
+    ${alertes.map((x) => `<div class="bandeau rouge">${ic('alerte')}<span>${esc(x)}</span></div>`).join('')}
+    <div class="carte"><h2>Rôles</h2><p class="aide"><b>Comptabilité</b> : droit « Comptabilité : saisie » (clients, factures, paiements, dépenses, caisse, banque, imports). <b>Direction</b> : droit « Direction : valider », avec une signature scannée. <b>Coordination</b> : suivi, contrôle et journal d’audit, sans saisie. <b>Administration</b> : utilisateurs, droits et paramètres. Une personne peut cumuler plusieurs droits.</p></div>
+    <div class="carte" id="tu"></div>`;
   $('#nouv').onclick = () => formUtilisateur();
   tableau($('#tu'), {
     lignes: l, clic: (u) => formUtilisateur(u),
@@ -36,18 +46,31 @@ function formUtilisateur(u) {
     ${u ? `<div class="separ"></div><h3>Signature scannée</h3><div id="zsig"></div><div class="separ"></div><h3>Mot de passe</h3><p class="aide">Génère un nouveau mot de passe provisoire et déconnecte la personne.</p><button class="btn danger-l" id="breset">Réinitialiser le mot de passe</button><div id="zmdp"></div>` : ''}`, { large: true });
   formulaire($('#fu', c), async (fd) => {
     const body = { nom: fd.get('nom'), fonction: fd.get('fonction'), departement: fd.get('departement'), droits: fd.getAll('droits') };
-    if (u) { body.actif = !!fd.get('actif'); await api(`/api/utilisateurs/${u.id}`, { method: 'PUT', body }); toast('Utilisateur mis à jour'); fermerFenetre(c); rafraichir(); return; }
+    if (u) { body.actif = !!fd.get('actif'); await api(`/api/utilisateurs/${u.id}`, { method: 'PUT', body }); toast('Utilisateur mis à jour'); fermerFenetre(c); rafraichir(); if (u.id === ctx.moi.id) window.dispatchEvent(new Event('g7m:profil')); return; }
     body.email = fd.get('email');
     const r = await api('/api/utilisateurs', { method: 'POST', body });
     fermerFenetre(c);
-    fenetre('Compte créé', `<p>Transmettez ce mot de passe provisoire à ${esc(body.nom)} en main propre ou par téléphone. Il ne sera plus affiché. La personne devra le changer à sa première connexion.</p><p class="mdp">${esc(r.mot_de_passe_provisoire)}</p><p>Identifiant : <b>${esc(body.email)}</b></p><div class="actions"><button class="btn primaire" data-fermer>J'ai noté le mot de passe</button></div>`);
+    // La liste est rechargée AVANT d'ouvrir la fenêtre du mot de passe : le rechargement ferme les fenêtres ouvertes.
     rafraichir();
+    montrerMotDePasse(`Compte créé · ${body.nom}`, body.nom, body.email, r.mot_de_passe_provisoire);
   });
   if (u) {
     zoneSignature($('#zsig', c), u.id, u.a_signature);
     $('#breset', c).onclick = () => confirmerPuis({ titre: `Réinitialiser le mot de passe de ${u.nom}`, texte: 'La personne sera déconnectée et devra choisir un nouveau mot de passe.', motDePasse: true, danger: true, bouton: 'Réinitialiser' },
       async (v) => { const r = await api(`/api/utilisateurs/${u.id}/reinitialiser`, { method: 'POST', body: v }); $('#zmdp', c).innerHTML = `<p>Nouveau mot de passe provisoire (affiché une seule fois) :</p><p class="mdp">${esc(r.mot_de_passe_provisoire)}</p>`; });
   }
+}
+
+// Mot de passe provisoire : affiché une seule fois, fenêtre fermée seulement par le bouton (pas par un clic à côté).
+function montrerMotDePasse(titre, nom, email, mdp) {
+  const d = fenetre(titre, `<p>Transmettez ce mot de passe provisoire à ${esc(nom)} en main propre ou par téléphone. Il ne sera plus affiché. La personne devra le changer à sa première connexion.</p>
+    <p class="mdp" id="mdp-prov">${esc(mdp)}</p><p>Identifiant : <b>${esc(email)}</b></p>
+    <div class="actions"><button type="button" class="btn" id="bcopier">Copier le mot de passe</button><button type="button" class="btn primaire" id="bnote">J'ai noté le mot de passe</button></div>`);
+  d.addEventListener('cancel', (e) => e.preventDefault());
+  d.addEventListener('click', (e) => { if (e.target === d) e.stopImmediatePropagation(); }, true);
+  $('[data-fermer]', d).hidden = true;
+  $('#bnote', d).onclick = () => fermerFenetre(d);
+  $('#bcopier', d).onclick = async () => { try { await navigator.clipboard.writeText(mdp); toast('Mot de passe copié'); } catch { toast('Copie impossible : notez-le à la main', 'erreur'); } };
 }
 
 function zoneSignature(z, id, existe) {
@@ -72,10 +95,28 @@ function zoneSignature(z, id, existe) {
 // ---------- Paramètres ----------
 export async function vueParametres(z) {
   const p = await api('/api/parametres');
-  z.innerHTML = `${entete('Paramètres de la caisse', "Règles de la note de service sur la caisse. Le solde d'ouverture ne peut être saisi qu'avant le premier mouvement.")}
+  z.innerHTML = `${entete('Paramètres', "Règles de la note de service sur la caisse. Le solde d'ouverture ne peut être saisi qu'avant le premier mouvement.")}
     <form class="carte pile" id="fp" style="max-width:820px"><h2>Ouverture</h2><div class="grille">${champ('solde_ouverture', "Solde d'ouverture (FCFA)", `inputmode="numeric" value="${p.solde_ouverture}"`)}${champ('date_ouverture', "Date d'ouverture", `type="date" value="${esc(p.date_ouverture)}"`)}</div>
     <h2>Règles de caisse</h2><div class="grille">${champ('seuil_double_signature', 'Seuil des deux signatures (FCFA)', `inputmode="numeric" value="${p.seuil_double_signature}"`, 'À partir de ce montant, deux membres différents de la Direction valident.')}${champ('plafond_depense_especes', 'Dépense maximale en espèces (FCFA)', `inputmode="numeric" value="${p.plafond_depense_especes}"`)}${champ('plafond_encaisse', 'Encaisse maximale en fin de journée (FCFA)', `inputmode="numeric" value="${p.plafond_encaisse}"`)}</div>
-    <p class="err" role="alert"></p><div class="actions"><button class="btn primaire" type="submit">Enregistrer</button></div></form>`;
+    <p class="err" role="alert"></p><div class="actions"><button class="btn primaire" type="submit">Enregistrer</button></div></form>
+    <form class="carte pile" id="ffac" style="max-width:820px"><h2>Facturation</h2>
+      <p class="aide">Numérotation des nouvelles factures. GroupSystem continue automatiquement après le plus grand numéro des factures historiques (papier) de l’année, et ne réutilise jamais un numéro déjà pris.</p>
+      <div class="grille">${champ('facture_format', 'Format du numéro', `required maxlength="40" value="${esc(p.facture_format || '{seq}/{mm}/{aaaa}')}"`, 'Repères : {seq} n° d’ordre sur 3 chiffres, {mm} mois, {aaaa} année, {aa} année sur 2 chiffres.')}
+        ${champ('facture_sequence_depart', 'Premier numéro d’ordre de l’année', `type="number" min="1" max="999999" value="${p.facture_sequence_depart || 1}"`, 'Utile si des factures papier ne sont pas saisies dans GroupSystem.')}
+        ${champ('facture_delai', 'Délai de paiement par défaut (jours)', `type="number" min="0" max="365" value="${esc(p.facture_delai || 45)}"`)}</div>
+      <p class="aide" id="apercu"></p>
+      <div><label for="facture_conditions">Conditions de règlement par défaut</label><textarea id="facture_conditions" name="facture_conditions" rows="2" maxlength="500">${esc(p.facture_conditions || '')}</textarea></div>
+      <h2>Reprise des données</h2>
+      <div class="grille">${champ('date_reprise', 'Date de reprise', `type="date" value="${esc(p.date_reprise || '2026-12-01')}"`, 'Les factures, paiements et dépenses antérieurs à cette date sont « historiques » : déjà compris dans les soldes d’ouverture de la caisse et des banques.')}</div>
+      <p class="err" role="alert"></p><div class="actions"><button class="btn primaire" type="submit">Enregistrer la facturation</button></div></form>`;
+  const ff = $('#ffac');
+  const apercu = () => { const f = $('#facture_format', ff).value || ''; const n = Math.max(1, Number($('#facture_sequence_depart', ff).value) || 1); const d = new Date(); $('#apercu', ff).textContent = f.includes('{seq}') ? `Exemple : ${f.replace('{seq}', String(n).padStart(3, '0')).replace('{mm}', String(d.getMonth() + 1).padStart(2, '0')).replace('{aaaa}', d.getFullYear()).replace('{aa}', String(d.getFullYear()).slice(2))}` : 'Le format doit contenir {seq}.'; };
+  ff.addEventListener('input', apercu); apercu();
+  formulaire(ff, async (fd) => {
+    const b = Object.fromEntries(fd.entries());
+    b.facture_sequence_depart = Number(b.facture_sequence_depart) || 1;
+    await api('/api/parametres', { method: 'PUT', body: b }); oublierParams(); toast('Paramètres de facturation enregistrés');
+  });
   const f = $('#fp');
   f.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -94,7 +135,7 @@ export async function vueParametres(z) {
 export async function vueAudit(z) {
   const l = await api('/api/journal');
   const actions = [...new Set(l.map((j) => j.action))].sort();
-  z.innerHTML = `${entete("Journal d'audit", 'Les 300 dernières actions : connexions, créations, validations, annulations, exports. Ce journal ne peut pas être modifié.')}<div class="carte" id="ta"></div>`;
+  z.innerHTML = `${entete("Journal d'audit", 'Les 2 000 dernières actions : connexions, créations, factures historiques, imports, validations, annulations, exports. Ce journal ne peut pas être modifié.')}<div class="carte" id="ta"></div>`;
   tableau($('#ta'), {
     lignes: l, vide: 'Aucune action enregistrée.',
     filtres: [{ cle: 'action', titre: 'Action', options: [['', 'Toutes'], ...actions.map((x) => [x, x.replace(/_/g, ' ')])], test: (j, v) => j.action === v }],
