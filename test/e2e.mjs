@@ -72,6 +72,14 @@ console.log('Caisse');
 r = await compta.c.post('/api/mouvements', { compte: '585', libelle: 'Approvisionnement Ecobank', montant: 300000 });
 verif(r.s === 201 && r.j.numero === 'BE-0001', 'entrée BE-0001 de 300 000');
 verif((await ext.c.post('/api/mouvements', { compte: '585', libelle: 'x', montant: 1 })).s === 403, 'le comptable externe ne peut rien saisir');
+r = await admin.post('/api/mouvements', { compte: '4621', libelle: 'Apport saisi par l’administrateur', tiers: 'Démo Gérant', montant: 1000 });
+verif(r.s === 201 && /^BE-/.test(r.j.numero), `l'administrateur peut saisir (${r.j.numero || r.s})`);
+const beAdmin = r.j;
+r = await compta.c.get(`/imprimer/bon/${beAdmin.id}`);
+verif(r.s === 200 && r.t.includes("BON D'ENTRÉE DE CAISSE") && r.t.includes('logo-g7m.png') && r.t.includes(beAdmin.numero) && r.t.includes('MILLE FRANCS CFA'), 'bon d’entrée imprimable sur papier en-tête, montant en lettres');
+verif((await anon.get(`/imprimer/bon/${beAdmin.id}`)).s === 401, 'impression d’un bon fermée sans connexion');
+verif((await admin.post(`/api/mouvements/${beAdmin.id}/annuler`, { motif: 'Essai', password: 'AdminG7M2026' })).s === 200, 'bon d’essai annulé (reste visible, barré)');
+verif((await compta.c.get(`/imprimer/bon/${beAdmin.id}`)).t.includes('ANNULÉ'), 'le bon annulé s’imprime avec la mention ANNULÉ');
 verif((await compta.c.post('/api/mouvements', { compte: '585', libelle: 'x', montant: 5, date: '2099-01-01' })).s === 400, 'date future refusée');
 
 const dd = (montant, extra = {}) => compta.c.post('/api/documents', { type: 'DD', objet: 'Achat fournitures', data: { demandeur: 'Service', beneficiaire: 'Fournisseur A', compte: '6055', mode: 'especes', lignes: [{ designation: 'Rames de papier', quantite: 1, pu: montant }], ...extra } });
@@ -311,7 +319,7 @@ verif(r.s === 200 && r.j.kpi && r.j.kpi.banques === eco.solde - 5000 - 2500 - 50
 
 console.log('Droits et messages');
 r = await admin.post('/api/clients', { nom: 'Client admin seul' });
-verif(r.s === 403 && /Comptabilité : saisie/.test(r.j.erreur) && /Réglages/.test(r.j.erreur), 'admin sans droit de saisie : message clair indiquant le droit manquant');
+verif(r.s === 201, 'l’administrateur (gérant) peut saisir sans droit supplémentaire');
 r = await ext.c.post('/api/factures', { client_id: cli, lignes: [] });
 verif(r.s === 403 && /Comptabilité : saisie/.test(r.j.erreur), 'lecteur : création de facture refusée avec un message explicite');
 const coord = (await compte(admin, 'coord@test.cg', 'La Coordination', 'Coordonnateur', ['coordination'])).c;

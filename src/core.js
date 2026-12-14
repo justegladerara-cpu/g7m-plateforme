@@ -81,7 +81,8 @@ export const a = (c, d) => c.user?.droitsSet.has(d);
 // Lecture de la comptabilité : comptable, consultation, Direction, Coordonnateur administratif, administrateur.
 export const LECTEURS = ['compta.lecture', 'compta.saisie', 'caisse.lecture', 'caisse.saisie', 'valider', 'coordination', 'admin'];
 export const lecteurCaisse = (c) => LECTEURS.some((d) => a(c, d));
-export const saisie = (c) => a(c, 'compta.saisie') || a(c, 'caisse.saisie');
+// L'administrateur (le gérant) peut tout saisir ; la validation reste à la Direction (droit « valider »).
+export const saisie = (c) => a(c, 'compta.saisie') || a(c, 'caisse.saisie') || a(c, 'admin');
 export function exigerSaisie(c) {
   if (!c.user) err(401, 'Connexion requise');
   if (!saisie(c)) err(403, "Votre compte n'a pas le droit « Comptabilité : saisie ». Demandez à l'administrateur de l'ajouter (Réglages → Utilisateurs).", { code: 'droit', droit: 'compta.saisie' });

@@ -208,3 +208,42 @@ export function pageFacture(f, sigs, origin) {
   ${pied()}</article>`;
   return gabarit(`Facture ${f.numero || 'brouillon'} – Groupe 7M Services`, corps, { impression: true });
 }
+
+// Bon de caisse (BS / BE) au format du modèle « Pièces de caisse G7M » : deux exemplaires par page A4
+// (souche gardée en caisse, exemplaire joint au justificatif), sur le papier en-tête de la société.
+export function pageBon(m, ctx, origin) {
+  const sortie = m.sens === 'S';
+  const titre = sortie ? 'BON DE SORTIE DE CAISSE' : "BON D'ENTRÉE DE CAISSE";
+  const champ = (k, v) => `<div class="bn-l"><span>${esc(k)}</span><b>${esc(v || '')}</b></div>`;
+  const sig = (t, sous, nom, img, date) => `<div class="bn-s"><div class="bn-st">${esc(t)}<small>${esc(sous)}</small></div>
+    <div class="bn-sz">${img && /^data:image\/(png|jpeg);base64,/.test(img) ? `<img src="${esc(img)}" alt="Signature">` : ''}</div>
+    <div class="bn-sn">Nom : ${esc(nom || '')}</div>${date ? `<div class="bn-sd">${esc(date)}</div>` : ''}</div>`;
+  const vals = ctx.validations || [];
+  const signatures = sortie
+    ? sig('Établi et payé par', 'Personne chargée de la caisse', ctx.etabli_par, ctx.sig_etabli) +
+      sig('Autorisation 1', 'DG ou DGA', vals[0]?.nom, vals[0]?.signature, vals[0] ? heureFr(vals[0].at) : '') +
+      sig('Autorisation 2', 'Obligatoire dès 50 000 FCFA', vals[1]?.nom, vals[1]?.signature, vals[1] ? heureFr(vals[1].at) : '') +
+      sig('Bénéficiaire', '« Reçu la somme ci-dessus »', m.tiers, null)
+    : sig('Remis par', 'Personne qui verse les fonds', m.tiers, null) +
+      sig('Reçu par', 'Personne chargée de la caisse', ctx.etabli_par, ctx.sig_etabli) +
+      sig('Visa Direction', 'DG ou DGA', vals[0]?.nom, vals[0]?.signature, vals[0] ? heureFr(vals[0].at) : '');
+  const exemplaire = (lib) => `<section class="bn">${m.annule ? '<div class="filigrane petit-f">ANNULÉ</div>' : ''}
+    ${entete()}
+    <div class="bn-tete"><div class="bn-ex">${esc(lib)}</div><div class="bn-titre"><b>${titre}</b><span>N° ${esc(m.numero)}</span><span>Date : ${esc(dateFr(m.date))}</span></div></div>
+    <div class="bn-champs">
+      ${champ(sortie ? 'Bénéficiaire (nom, prénom)' : 'Remis par (nom, prénom)', m.tiers)}
+      ${sortie && ctx.service ? champ('Fonction / Service', ctx.service) : ''}
+      ${champ(sortie ? 'Motif de la dépense' : 'Objet du versement', m.libelle)}
+      ${ctx.piece ? champ(sortie ? 'Pièce d’autorisation' : 'Pièce liée', ctx.piece) : ''}
+      ${champ(sortie ? 'Imputation (comptable)' : 'Origine des fonds', `${m.compte}${ctx.intitule ? ' – ' + ctx.intitule : ''}`)}
+    </div>
+    <div class="bn-montant"><div class="bn-chiffres"><span>MONTANT (FCFA)</span><b>${esc(fcfa(m.montant))}</b></div>
+      <div class="bn-lettres"><span>Montant en lettres</span><b>${esc(lettres(m.montant).toUpperCase())} FRANCS CFA</b></div></div>
+    <div class="bn-sigs ${sortie ? '' : 'trois'}">${signatures}</div>
+    ${m.annule ? `<p class="bn-note alerte">Bon annulé : ${esc(m.motif_annulation || '')}</p>` : `<p class="bn-note">${sortie ? 'Aucun paiement sans autorisation préalable et signature du bénéficiaire. Dès 50 000 FCFA : deux autorisations de personnes différentes. Au-delà de 250 000 FCFA : pas d’espèces (chèque ou virement).' : 'Tout versement en caisse donne lieu à ce bon numéroté, signé par la personne qui remet les fonds.'} Bon annulé : barrer « ANNULÉ » et conserver.</p>`}
+    <div class="bn-pied">${esc(SOCIETE.nom)} · RCCM ${esc(SOCIETE.rccm)} · NIU ${esc(SOCIETE.niu)} · Tél. ${esc(SOCIETE.tel)} · ${esc(origin.replace(/^https?:\/\//, ''))}</div>
+  </section>`;
+  const corps = `<div class="barre-imp"><button id="imprimer">Imprimer</button> <a href="/#/compta/brouillard">Retour à la plateforme</a></div>
+  <article class="a4 bons">${exemplaire('Souche (caisse)')}<div class="ciseaux">✂ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -</div>${exemplaire('Exemplaire (justificatif)')}</article>`;
+  return gabarit(`${m.numero} – Groupe 7M Services`, corps, { impression: true });
+}

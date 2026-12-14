@@ -47,6 +47,7 @@ export async function vueBrouillard(z, { q }) {
       { titre: 'Entrée', num: true, tri: (m) => (m.sens === 'E' ? m.montant : 0), classe: 'e', rendu: (m) => (m.sens === 'E' ? nb(m.montant) : '') },
       { titre: 'Sortie', num: true, tri: (m) => (m.sens === 'S' ? m.montant : 0), classe: 's', rendu: (m) => (m.sens === 'S' ? nb(m.montant) : '') },
       { titre: 'Solde', cle: 'solde', num: true, rendu: (m) => nb(m.solde) },
+      { titre: 'Bon', rendu: (m) => `<a class="btn petit" href="/imprimer/bon/${m.id}" target="_blank" rel="noopener" title="Imprimer le bon ${esc(m.numero)}" aria-label="Imprimer le bon ${esc(m.numero)}">${ic('imprimer')}</a>` },
       ...(peutAnnuler ? [{ titre: '', rendu: (m) => (!m.annule && !m.doc_id ? `<button class="btn petit danger-l" data-annmv="${m.id}" data-num="${esc(m.numero)}">Annuler</button>` : '') }] : []),
     ],
   });
@@ -118,7 +119,7 @@ export async function vueDetail(z, { args }) {
     { ic: 'documents', t: `Établie par ${esc(d.etabli_par)}`, at: d.created_at },
     ...d.validations.map((v) => ({ ic: v.decision === 'valide' ? 'ok' : 'croix', cls: v.decision, t: `${v.decision === 'valide' ? 'Validée et signée' : 'Rejetée'} par ${esc(v.nom)}${v.fonction ? ` (${esc(v.fonction)})` : ''}${v.commentaire ? ` · « ${esc(v.commentaire)} »` : ''}`, at: v.at })),
     ...(d.valide_at ? [{ ic: 'verifier', cls: 'valide', t: `Code de vérification généré : <b class="code">${esc(d.code)}</b>`, at: d.valide_at }] : []),
-    ...(d.execute_at ? [{ ic: 'caisse', cls: 'valide', t: `${d.type === 'RBQ' ? 'Dépôt confirmé' : 'Payée'}${d.mouvements.length ? ` · bon ${d.mouvements.map((m) => esc(m.numero)).join(', ')}` : ''}`, at: d.execute_at }] : []),
+    ...(d.execute_at ? [{ ic: 'caisse', cls: 'valide', t: `${d.type === 'RBQ' ? 'Dépôt confirmé' : 'Payée'}${d.mouvements.length ? ` · bon ${d.mouvements.map((m) => `<a href="/imprimer/bon/${m.id}" target="_blank" rel="noopener">${esc(m.numero)} ${ic('imprimer')}</a>`).join(', ')}` : ''}`, at: d.execute_at }] : []),
     ...(d.statut === 'annule' || d.statut === 'rejete' ? [{ ic: 'croix', cls: 'rejete', t: `${d.statut === 'annule' ? 'Annulée' : 'Motif du rejet'} : ${esc(d.motif || '')}` }] : []),
   ];
 
@@ -177,6 +178,13 @@ export async function vueAvances(z) {
       { titre: 'Mouvements', texte: (p) => p.lignes.map((m) => m.numero).join(' '), rendu: (p) => p.lignes.map((m) => `<span class="puce">${esc(m.numero)} · ${dfr(m.date)}</span>`).join(' ') },
     ],
   });
+}
+
+// Après l'enregistrement d'un bon : proposer tout de suite son impression sur le papier en-tête.
+export function bonEnregistre(r) {
+  const d = fenetre(`Bon ${r.numero} enregistré`, `<div class="pile"><p class="texte-conf">Le bon <b>${esc(r.numero)}</b> est inscrit au brouillard de caisse. Imprimez-le (deux exemplaires sur une page A4) et faites-le signer.</p>
+    <div class="actions"><button type="button" class="btn" data-fermer>Fermer</button><a class="btn primaire" href="/imprimer/bon/${r.id}" target="_blank" rel="noopener" data-fermer>${ic('imprimer')}Imprimer le bon</a></div></div>`);
+  return d;
 }
 
 // ---------- Formulaires de création ----------
@@ -256,7 +264,7 @@ export function formCreation(type) {
     const g = (k) => fd.get(k);
     if (type === 'BE') {
       const r = await api('/api/mouvements', { method: 'POST', body: { date: g('date'), compte: g('compte'), libelle: g('libelle'), tiers: g('tiers'), montant: entierChamp(g('montant')) } });
-      fermerFenetre(c); toast(`Bon ${r.numero} enregistré`); return rafraichir();
+      fermerFenetre(c); rafraichir(); return bonEnregistre(r);
     }
     let data = {}, objet = g('objet') || '', date = g('date') || undefined;
     if (type === 'DD') data = { demandeur: g('demandeur'), service: g('service'), beneficiaire: g('beneficiaire'), nature: g('nature'), compte: g('compte'), mode: g('mode'), justificatif: g('justificatif'), lignes: $$('#lignes .l', c).map((l) => ({ designation: $('[data-k=designation]', l).value, quantite: $('[data-k=quantite]', l).value.replace(',', '.'), pu: entierChamp($('[data-k=pu]', l).value) })) };

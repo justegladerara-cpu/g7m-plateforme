@@ -3,7 +3,7 @@ import qrcode from 'qrcode-generator';
 import {
   sha256, rand, hashPwd, checkPwd, codeVerif, fmtCode, motDePasseTemporaire, canon, aujourdhui,
 } from './lib.js';
-import { pageVerification, pageDocument, pageBrouillard, pageAvances, pageMessage, pageFacture } from './pages.js';
+import { pageVerification, pageDocument, pageBrouillard, pageAvances, pageMessage, pageFacture, pageBon } from './pages.js';
 import { amorcer } from './amorce.js';
 import {
   HttpErr, err, nowIso, json, html, str, entier, dateValide, lireCorps, q, params, solde, audit,
@@ -181,6 +181,23 @@ async function route(req, env) {
       const sigs = {};
       for (const v of f.validations.filter((x) => x.decision === 'valide')) sigs[v.user_id] = await q(c, 'SELECT signature FROM users WHERE id=?', v.user_id).first('signature');
       return html(pageFacture(f, sigs, url.origin));
+    }
+    const mb = p.match(/^\/imprimer\/bon\/(\d+)$/);
+    if (mb) {
+      const m = await q(c, 'SELECT * FROM mouvements WHERE id=?', +mb[1]).first();
+      if (!m) return html(pageMessage('Introuvable', 'Ce bon de caisse n’existe pas.'), 404);
+      const auteur = await q(c, 'SELECT nom, signature FROM users WHERE id=?', m.created_by).first();
+      const ctxBon = { etabli_par: auteur?.nom, sig_etabli: auteur?.signature, intitule: await q(c, 'SELECT intitule FROM comptes WHERE numero=?', m.compte).first('intitule'), validations: [] };
+      let cible = null;
+      if (m.doc_id) {
+        const d = await q(c, 'SELECT id, numero, data FROM documents WHERE id=?', m.doc_id).first();
+        if (d) { ctxBon.piece = d.numero; ctxBon.service = JSON.parse(d.data || '{}').service || ''; }
+        ctxBon.validations = (await q(c, "SELECT v.nom, v.at, u.signature FROM validations v JOIN users u ON u.id=v.user_id WHERE v.doc_id=? AND v.decision='valide' ORDER BY v.at", m.doc_id).all()).results;
+      } else if ((cible = await q(c, 'SELECT f.id, f.numero, f.reference, f.tour FROM reglements r JOIN factures_fournisseurs f ON f.id=r.facture_ff_id WHERE r.mouvement_id=?', m.id).first())) {
+        ctxBon.piece = `Facture fournisseur ${cible.numero} (réf. ${cible.reference})`;
+        ctxBon.validations = (await q(c, "SELECT a.nom, a.at, u.signature FROM approbations a JOIN users u ON u.id=a.user_id WHERE a.cible_type='FF' AND a.cible_id=? AND a.tour=? AND a.decision='valide' ORDER BY a.at", cible.id, cible.tour).all()).results;
+      }
+      return html(pageBon(m, ctxBon, url.origin));
     }
     if (p === '/imprimer/brouillard') return html(pageBrouillard(await brouillard(c), url.origin));
     if (p === '/imprimer/avances') return html(pageAvances(await avances(c), url.origin));

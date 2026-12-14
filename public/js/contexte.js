@@ -2,7 +2,7 @@
 export const ctx = { moi: null, cfg: null, params: null };
 export const a = (d) => !!ctx.moi && ctx.moi.droits.includes(d);
 // Mêmes règles que le serveur (anciens noms de droits acceptés).
-export const saisie = () => a('compta.saisie') || a('caisse.saisie');
+export const saisie = () => a('compta.saisie') || a('caisse.saisie') || a('admin');
 export const lecteur = () => ['compta.lecture', 'compta.saisie', 'caisse.lecture', 'caisse.saisie', 'valider', 'coordination', 'admin'].some(a);
 export const direction = () => a('valider');
 
