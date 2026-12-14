@@ -37,7 +37,7 @@ export async function vueImport(z, { q }) {
   zi.innerHTML = `<div class="carte pile"><h2>${esc(TYPES[type].titre)}</h2>
     <p>1. Téléchargez le modèle, remplissez la feuille « Données » (une ligne par élément, la notice explique chaque colonne).</p>
     <div class="page-actions"><a class="btn" href="/api/import/modeles/${type}.xlsx" download>${ic('export')}Modèle Excel (.xlsx)</a><a class="btn" href="/api/import/modeles/${type}.csv" download>${ic('export')}Modèle CSV</a></div>
-    ${saisie() ? `<p>2. Déposez le fichier rempli : GroupSystem le vérifie ligne par ligne sans rien enregistrer.</p>
+    ${saisie() ? `<p>2. Déposez le fichier rempli : G7M ERP le vérifie ligne par ligne sans rien enregistrer.</p>
     <label class="depot"><input type="file" id="fimp" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"><span>${ic('export')} Choisir le fichier (.xlsx ou .csv)</span></label>
     <p class="err" role="alert" id="erimp"></p>` : ''}</div><div id="zverif"></div>`;
   if (!saisie()) return;
@@ -125,12 +125,12 @@ export async function vueSituation(z, { q }) {
   const [s, clients, frs] = await Promise.all([api(`/api/situation?${qs(f)}`), api('/api/clients'), api('/api/fournisseurs')]);
   const annees = Array.from({ length: new Date().getFullYear() - 2025 + 1 }, (_, i) => String(new Date().getFullYear() - i));
   const sel = (id, lib, opts, v) => `<label class="filtre"><span>${esc(lib)}</span><select id="${id}">${opts.map(([k, t]) => `<option value="${esc(k)}" ${String(k) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
-  z.innerHTML = `${entete('Situation financière', `Du ${dfr(s.du)} au ${dfr(s.au)}. Factures historiques (antérieures au ${dfr(s.date_reprise)}) et opérations saisies dans GroupSystem, chacune comptée une seule fois.`, '<button class="btn" id="bimp">' + ic('imprimer') + 'Imprimer</button>')}
+  z.innerHTML = `${entete('Situation financière', `Du ${dfr(s.du)} au ${dfr(s.au)}. Factures historiques (antérieures au ${dfr(s.date_reprise)}) et opérations saisies dans G7M ERP, chacune comptée une seule fois.`, '<button class="btn" id="bimp">' + ic('imprimer') + 'Imprimer</button>')}
     <div class="carte tb-outils">${sel('fa', 'Année', annees.map((y) => [y, y]), annee)}${sel('fm', 'Mois', [['', "Toute l'année"], ...MOIS_L.map((m, i) => [String(i + 1), m])], f.mois)}
       ${sel('fc', 'Client', [['', 'Tous'], ...clients.map((c) => [c.id, c.nom])], f.client_id)}${sel('ff', 'Fournisseur', [['', 'Tous'], ...frs.map((c) => [c.id, c.nom])], f.fournisseur_id)}</div>
     <div class="kpis">
       <div class="kpi"><small>Total facturé</small><b>${fcfa(s.ventes.total)}</b><span>${s.ventes.nb_nouvelles + s.ventes.nb_historiques} factures</span></div>
-      <div class="kpi"><small>Dont émis dans GroupSystem</small><b>${fcfa(s.ventes.nouvelles)}</b><span>${s.ventes.nb_nouvelles} factures</span></div>
+      <div class="kpi"><small>Dont émis dans G7M ERP</small><b>${fcfa(s.ventes.nouvelles)}</b><span>${s.ventes.nb_nouvelles} factures</span></div>
       <div class="kpi"><small>Dont historique (reprise)</small><b>${fcfa(s.ventes.historiques)}</b><span>${s.ventes.nb_historiques} factures</span></div>
       <div class="kpi"><small>Encaissements</small><b class="e">${fcfa(s.encaissements.total)}</b><span>dont historiques ${fcfa(s.encaissements.historiques)}</span></div>
       <div class="kpi"><small>Impayés de la période</small><b class="s">${fcfa(s.impayes.total)}</b><span>${s.impayes.nb} factures · ${fcfa(s.impayes.en_retard)} en retard</span></div>
@@ -150,7 +150,7 @@ export async function vueSituation(z, { q }) {
     lignes: s.operations, id: 'to', clic: (o) => { const l = lienOp(o); if (l) aller(l); }, vide: 'Aucune opération sur cette période.',
     filtres: [
       { cle: 'type', titre: "Type d'opération", options: [['', 'Tous'], ...Object.entries(TYPES_OP)], test: (o, v) => o.type === v },
-      { cle: 'origine', titre: 'Origine', options: [['', 'Toutes'], ['nouvelle', 'Saisies dans GroupSystem'], ['historique', 'Historiques']], test: (o, v) => o.origine === v },
+      { cle: 'origine', titre: 'Origine', options: [['', 'Toutes'], ['nouvelle', 'Saisies dans G7M ERP'], ['historique', 'Historiques']], test: (o, v) => o.origine === v },
       { cle: 'statut', titre: 'Statut de paiement', options: [['', 'Tous'], ...statuts.map((x) => [x, ETATS[x] || { impayee: 'Impayée', encaisse: 'Encaissé', regle: 'Réglé' }[x] || x])], test: (o, v) => o.statut === v },
     ],
     colonnes: [

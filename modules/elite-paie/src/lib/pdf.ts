@@ -191,7 +191,7 @@ function drawPayslip(doc: jsPDF, p: PayslipDoc, logo: string | null, modele: Mod
     doc.text(lines, M, 284 - lines.length * 3);
   }
   doc.text("Pour vous aider à faire valoir vos droits, conservez ce bulletin de paie sans limitation de durée.", M, 287);
-  doc.text("GroupSystem · Elite Paie", W - M, 287, { align: "right" });
+  doc.text("G7M ERP · Elite Paie", W - M, 287, { align: "right" });
 }
 
 export function payslipsPdf(list: PayslipDoc[], logo: string | null, modele: Modele): jsPDF {
@@ -200,7 +200,7 @@ export function payslipsPdf(list: PayslipDoc[], logo: string | null, modele: Mod
     if (i) doc.addPage();
     drawPayslip(doc, p, logo, modele);
   });
-  doc.setProperties({ title: list.length === 1 ? `Bulletin ${list[0].numero}` : "Bulletins de paie", creator: "GroupSystem · Elite Paie" });
+  doc.setProperties({ title: list.length === 1 ? `Bulletin ${list[0].numero}` : "Bulletins de paie", creator: "G7M ERP · Elite Paie" });
   return doc;
 }
 
@@ -237,7 +237,7 @@ export function tablePdf(opts: { title: string; subtitle?: string; company?: str
       doc.setTextColor(148, 163, 184);
       const h = doc.internal.pageSize.getHeight();
       if (opts.note) doc.text(opts.note, 12, h - 6);
-      doc.text(`GroupSystem · Elite Paie · page ${doc.getNumberOfPages()}`, W - 12, h - 6, { align: "right" });
+      doc.text(`G7M ERP · Elite Paie · page ${doc.getNumberOfPages()}`, W - 12, h - 6, { align: "right" });
     },
   });
   return doc;

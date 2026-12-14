@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-// Version Cloudflare : NEXT_PUBLIC_TARGET=cloudflare et NEXT_PUBLIC_BASE_PATH=/rh/paie (module Ressources humaines de GroupSystem).
+// Version Cloudflare : NEXT_PUBLIC_TARGET=cloudflare et NEXT_PUBLIC_BASE_PATH=/rh/paie (module Ressources humaines de G7M ERP).
 const cloudflare = process.env.NEXT_PUBLIC_TARGET === "cloudflare";
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || undefined;
 

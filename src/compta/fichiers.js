@@ -9,7 +9,7 @@ const sha256 = async (u8) => hex(await crypto.subtle.digest('SHA-256', u8));
 const MAX = 10 * 1024 * 1024;
 const BLOC = 512 * 1024;
 export const CATEGORIES = {
-  justificatif: 'Justificatif de dépense', facture: 'Facture', recu: 'Reçu / preuve de paiement', recto: 'Chèque (recto)', verso: 'Chèque (verso)',
+  piece_caisse: 'Pièce de caisse signée', justificatif: 'Justificatif de dépense', facture: 'Facture', recu: 'Reçu / preuve de paiement', recto: 'Chèque (recto)', verso: 'Chèque (verso)',
   bordereau: 'Bordereau de remise', depot: 'Justificatif de dépôt', encaissement: "Preuve d'encaissement", releve: 'Relevé bancaire', contrat: 'Contrat',
   fiscal: 'Document fiscal', courrier: 'Courrier', autre: 'Autre',
 };
@@ -122,11 +122,28 @@ async function retirer(c, id) {
   return json({ ok: true });
 }
 
+// Classement après coup : type, rattachement, tiers, description (le fichier lui-même ne change jamais).
+async function classer(c, id) {
+  exigerSaisie(c);
+  const b = await lireCorps(c);
+  const f = await q(c, 'SELECT * FROM fichiers WHERE id=? AND retire=0', id).first();
+  if (!f) err(404, 'Fichier introuvable');
+  const categorie = CATEGORIES[b.categorie] ? b.categorie : f.categorie;
+  const cible = b.cible_type === '' || b.cible_type === null ? null : CIBLES[b.cible_type] ? b.cible_type : f.cible_type;
+  const cibleId = cible ? Number(b.cible_id ?? f.cible_id) || null : null;
+  if (cible && !cibleId) err(400, 'Pièce de rattachement manquante');
+  await q(c, 'UPDATE fichiers SET categorie=?, cible_type=?, cible_id=?, cible_libelle=?, tiers=?, description=? WHERE id=?',
+    categorie, cible, cibleId, cible ? str(b.cible_libelle ?? f.cible_libelle, 150) : '', str(b.tiers ?? f.tiers, 150), str(b.description ?? f.description, 300), id).run();
+  await audit(c, 'fichier_classe', f.nom, { id, categorie, cible, cibleId });
+  return json({ ok: true });
+}
+
 export async function routesFichiers(c, p, m) {
   let r;
   if (p === '/api/fichiers' && m === 'GET') return liste(c);
   if (p === '/api/fichiers' && m === 'POST') return televerser(c);
   if ((r = p.match(/^\/api\/fichiers\/(\d+)\/contenu$/)) && m === 'GET') return contenu(c, +r[1]);
   if ((r = p.match(/^\/api\/fichiers\/(\d+)\/retirer$/)) && m === 'POST') return retirer(c, +r[1]);
+  if ((r = p.match(/^\/api\/fichiers\/(\d+)$/)) && m === 'PUT') return classer(c, +r[1]);
   return null;
 }

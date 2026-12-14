@@ -49,7 +49,7 @@ export default function Inscription() {
         </Field>
         <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-[10px] border border-slate-200 p-3 text-sm leading-relaxed text-slate-600 hover:bg-slate-50">
           <input type="checkbox" checked={f.cgu} onChange={set("cgu")} className="mt-0.5 h-5 w-5 shrink-0 accent-g7m-500" />
-          J'accepte les conditions d'utilisation et la politique de confidentialité de GroupSystem (module Elite Paie).
+          J'accepte les conditions d'utilisation et la politique de confidentialité de G7M ERP (module Elite Paie).
         </label>
         <Button type="submit" className="w-full" loading={busy} disabled={!valid}>Créer mon espace</Button>
       </form>

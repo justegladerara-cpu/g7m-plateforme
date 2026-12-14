@@ -100,9 +100,9 @@ export async function vueParametres(z) {
     <h2>Règles de caisse</h2><div class="grille">${champ('seuil_double_signature', 'Seuil des deux signatures (FCFA)', `inputmode="numeric" value="${p.seuil_double_signature}"`, 'À partir de ce montant, deux membres différents de la Direction valident.')}${champ('plafond_depense_especes', 'Dépense maximale en espèces (FCFA)', `inputmode="numeric" value="${p.plafond_depense_especes}"`)}${champ('plafond_encaisse', 'Encaisse maximale en fin de journée (FCFA)', `inputmode="numeric" value="${p.plafond_encaisse}"`)}</div>
     <p class="err" role="alert"></p><div class="actions"><button class="btn primaire" type="submit">Enregistrer</button></div></form>
     <form class="carte pile" id="ffac" style="max-width:820px"><h2>Facturation</h2>
-      <p class="aide">Numérotation des nouvelles factures. GroupSystem continue automatiquement après le plus grand numéro des factures historiques (papier) de l’année, et ne réutilise jamais un numéro déjà pris.</p>
+      <p class="aide">Numérotation des nouvelles factures. G7M ERP continue automatiquement après le plus grand numéro des factures historiques (papier) de l’année, et ne réutilise jamais un numéro déjà pris.</p>
       <div class="grille">${champ('facture_format', 'Format du numéro', `required maxlength="40" value="${esc(p.facture_format || '{seq}/{mm}/{aaaa}')}"`, 'Repères : {seq} n° d’ordre sur 3 chiffres, {mm} mois, {aaaa} année, {aa} année sur 2 chiffres.')}
-        ${champ('facture_sequence_depart', 'Premier numéro d’ordre de l’année', `type="number" min="1" max="999999" value="${p.facture_sequence_depart || 1}"`, 'Utile si des factures papier ne sont pas saisies dans GroupSystem.')}
+        ${champ('facture_sequence_depart', 'Premier numéro d’ordre de l’année', `type="number" min="1" max="999999" value="${p.facture_sequence_depart || 1}"`, 'Utile si des factures papier ne sont pas saisies dans G7M ERP.')}
         ${champ('facture_delai', 'Délai de paiement par défaut (jours)', `type="number" min="0" max="365" value="${esc(p.facture_delai || 45)}"`)}</div>
       <p class="aide" id="apercu"></p>
       <div><label for="facture_conditions">Conditions de règlement par défaut</label><textarea id="facture_conditions" name="facture_conditions" rows="2" maxlength="500">${esc(p.facture_conditions || '')}</textarea></div>

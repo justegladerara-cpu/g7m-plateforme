@@ -2,7 +2,7 @@ import { EliteLogo } from "@/components/logo";
 import { ShieldCheck, Calculator, FileSpreadsheet, Landmark, Library, ArrowLeft } from "lucide-react";
 
 /**
- * Écrans de connexion du module, à la charte de GroupSystem (même présentation que la connexion G7M ERP :
+ * Écrans de connexion du module, à la charte de G7M ERP (même présentation que la connexion G7M ERP :
  * panneau marine dégradé, cercle orange, formulaire blanc). La connexion reste propre à Elite Paie.
  */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
@@ -42,20 +42,20 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <div className="flex min-h-screen flex-col bg-white">
         <div className="flex items-center justify-between gap-3 px-6 pt-6">
           <span className="lg:hidden"><EliteLogo /></span>
-          {/* Retour au logiciel principal : la connexion à GroupSystem est distincte de celle d'Elite Paie (phase 1). */}
+          {/* Retour au logiciel principal : la connexion à G7M ERP est distincte de celle d'Elite Paie (phase 1). */}
           <a href="/#/compta/tableau" className="ml-auto inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-brand-600 hover:underline">
-            <ArrowLeft className="h-4 w-4" />GroupSystem
+            <ArrowLeft className="h-4 w-4" />G7M ERP
           </a>
         </div>
         <div className="flex flex-1 items-center justify-center px-5 py-10 sm:px-10">
           <div className="page-in w-full max-w-[400px]">
             {children}
             <p className="mt-6 rounded-lg bg-[#fff3ea] px-3 py-2 text-center text-xs leading-relaxed text-[#9a4a0e]">
-              Module Elite Paie : ses comptes sont propres au module et distincts de ceux de GroupSystem.
+              Module Elite Paie : ses comptes sont propres au module et distincts de ceux de G7M ERP.
             </p>
           </div>
         </div>
-        <p className="px-6 pb-6 text-center text-xs text-slate-400 lg:hidden">© {new Date().getFullYear()} Groupe 7M Services · GroupSystem</p>
+        <p className="px-6 pb-6 text-center text-xs text-slate-400 lg:hidden">© {new Date().getFullYear()} Groupe 7M Services · G7M ERP</p>
       </div>
     </div>
   );

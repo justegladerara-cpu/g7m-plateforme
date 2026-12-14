@@ -8,14 +8,14 @@ import { tableau, entete, entierChamp, hfr } from './ui.js';
 import { ctx, saisie, direction, aller } from './contexte.js';
 import { piecesJointes, lienFichier } from './ged.js';
 
-export const ORIGINE = (o) => (o === 'historique' ? '<span class="badge b-historique" title="Établie hors de GroupSystem, saisie a posteriori">Historique</span>' : '');
+export const ORIGINE = (o) => (o === 'historique' ? '<span class="badge b-historique" title="Établie hors de G7M ERP, saisie a posteriori">Historique</span>' : '');
 const ANNEES = () => { const y = new Date().getFullYear(); return Array.from({ length: y - 2025 + 1 }, (_, i) => String(y - i)); };
 const MOIS_L = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 export const filtresPeriode = (cle) => [
   { cle: 'annee', titre: 'Année', options: [['', 'Toutes'], ...ANNEES().map((y) => [y, y])], test: (x, v) => String(x[cle] || '').startsWith(v) },
   { cle: 'mois', titre: 'Mois', options: [['', 'Tous'], ...MOIS_L.map((m, i) => [String(i + 1).padStart(2, '0'), m])], test: (x, v) => String(x[cle] || '').slice(5, 7) === v },
 ];
-const F_ORIGINE = { cle: 'origine', titre: 'Origine', options: [['', 'Toutes'], ['nouvelle', 'Saisies dans GroupSystem'], ['historique', 'Historiques (reprise)']], test: (x, v) => (x.origine || 'nouvelle') === v };
+const F_ORIGINE = { cle: 'origine', titre: 'Origine', options: [['', 'Toutes'], ['nouvelle', 'Saisies dans G7M ERP'], ['historique', 'Historiques (reprise)']], test: (x, v) => (x.origine || 'nouvelle') === v };
 
 const progres = (n, requis) => `<span class="progres" title="${n} sur ${requis}">${Array.from({ length: requis }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span> ${n}/${requis}`;
 const aVous = (x) => direction() && x.statut === 'en_attente' && !x.deja_vote && x.created_by !== ctx.moi.id;
@@ -98,7 +98,7 @@ async function vueFicheTiers(z, type, id) {
       <div class="page-actions">${saisie() ? `<button class="btn" id="bmodt">Modifier la fiche</button>${cl ? `<button class="btn" id="bfh">${ic('plus')}Facture historique</button><button class="btn primaire" id="bfn">${ic('plus')}Nouvelle facture</button>` : `<button class="btn primaire" id="bffn">${ic('plus')}Enregistrer une facture</button>`}` : ''}</div></div>
     <div class="resume"><div><small>${cl ? 'Total facturé' : 'Total des factures'}</small><b>${fcfa(tt.facture)}</b></div><div><small>${cl ? 'Encaissé' : 'Réglé'}</small><b class="e">${fcfa(tt.encaisse)}</b></div>
       <div><small>${cl ? 'Factures impayées' : 'Factures à régler'}</small><b>${tt.impayees}${tt.en_retard ? ` <small class="s">dont ${tt.en_retard} en retard</small>` : ''}</b></div><div class="fort"><small>${cl ? 'Solde dû' : 'Reste à régler'}</small><b>${fcfa(tt.reste)}</b></div></div>
-    ${tt.historique ? `<p class="aide">Dont ${fcfa(tt.historique)} de factures historiques (établies avant GroupSystem et saisies a posteriori).</p>` : ''}
+    ${tt.historique ? `<p class="aide">Dont ${fcfa(tt.historique)} de factures historiques (établies avant G7M ERP et saisies a posteriori).</p>` : ''}
     <div class="fiche"><div>
       <div class="carte"><div class="carte-tete"><h2>${cl ? 'Factures' : 'Factures reçues'}</h2></div><div id="tff-t"></div></div>
       <div class="carte"><div class="carte-tete"><h2>${cl ? 'Paiements reçus' : 'Règlements'}</h2></div><div id="tpa-t"></div></div>
@@ -176,7 +176,7 @@ export async function formFacture(f = null, { client_id = null, historique: hist
   const cid = f?.client_id ?? client_id;
   const titre = f ? (histo ? `Corriger la facture historique ${f.numero}` : 'Modifier le brouillon') : histo ? 'Facture historique (déjà établie)' : 'Nouvelle facture client';
   const d = fenetre(titre, `<form class="pile">
-    ${histo ? `<div class="bandeau">${ic('info')}<span>Facture déjà établie hors de GroupSystem (sur papier ou dans un autre outil). Elle garde <b>son numéro d’origine</b> et <b>sa date réelle</b>, n’entre pas dans le circuit de validation et ne reçoit pas de QR. GroupSystem enregistre qu’elle a été saisie aujourd’hui, par vous.</span></div>` : `<p class="aide">Pour une facture déjà établie sur papier avant le ${dfr(reprise)}, utilisez plutôt « Facture historique ».</p>`}
+    ${histo ? `<div class="bandeau">${ic('info')}<span>Facture déjà établie hors de G7M ERP (sur papier ou dans un autre outil). Elle garde <b>son numéro d’origine</b> et <b>sa date réelle</b>, n’entre pas dans le circuit de validation et ne reçoit pas de QR. G7M ERP enregistre qu’elle a été saisie aujourd’hui, par vous.</span></div>` : `<p class="aide">Pour une facture déjà établie sur papier avant le ${dfr(reprise)}, utilisez plutôt « Facture historique ».</p>`}
     <div class="grille"><div><label for="client_id">Client</label><div class="avec-bouton"><select id="client_id" name="client_id" required><option value="">Choisir…</option>${actifs.map((c) => `<option value="${c.id}" ${c.id === cid ? 'selected' : ''} data-delai="${c.delai_paiement}">${esc(c.nom)}</option>`).join('')}</select><button type="button" class="btn petit" id="ncli">${ic('plus')}Nouveau</button></div></div>
       ${histo ? champ('numero', 'N° d’origine de la facture', `required maxlength="40" value="${esc(f?.numero || '')}" placeholder="ex. 012/03/2026"`, 'Exactement comme sur la facture papier.') : ''}
       ${dateChamp('date_emission', histo ? 'Date réelle de la facture' : 'Date de la facture', f?.date_emission || (histo ? '' : auj()), auj())}${champ('date_echeance', 'Échéance', `type="date" value="${esc(f?.date_echeance || '')}"`, 'Vide : calculée selon le délai du client.')}</div>
@@ -189,7 +189,7 @@ export async function formFacture(f = null, { client_id = null, historique: hist
     <div><label for="conditions">Conditions de règlement</label><textarea id="conditions" name="conditions" rows="2" maxlength="500" placeholder="${esc(p.facture_conditions || 'Vide : conditions par défaut des paramètres')}">${esc(f?.conditions || '')}</textarea></div>
     ${histo && !f ? `<fieldset><legend>Paiement déjà reçu (facultatif)</legend><label class="case"><input type="checkbox" id="deja"> Cette facture a déjà été payée, en tout ou partie, avant le ${dfr(reprise)}</label>
       <div class="grille" id="z-deja" hidden>${champ('p_montant', 'Montant payé (FCFA)', 'inputmode="numeric"')}${champ('p_date', 'Date du paiement', `type="date" max="${veille}"`)}${choix('p_mode', 'Mode', Object.entries(MODES), 'virement')}${champ('p_reference', 'Référence', 'maxlength="80"')}</div>
-      <p class="aide">Un paiement reçu avant la reprise ne passe ni par la caisse ni par la banque de GroupSystem : il est déjà compris dans leurs soldes d’ouverture. Il n’est donc compté qu’une fois. Un paiement reçu depuis s’enregistre ensuite sur la facture, normalement.</p></fieldset>` : ''}
+      <p class="aide">Un paiement reçu avant la reprise ne passe ni par la caisse ni par la banque de G7M ERP : il est déjà compris dans leurs soldes d’ouverture. Il n’est donc compté qu’une fois. Un paiement reçu depuis s’enregistre ensuite sur la facture, normalement.</p></fieldset>` : ''}
     ${histo ? '' : '<p class="aide">La facture reste un brouillon modifiable. Elle reçoit son numéro définitif et son QR de vérification une fois validée par la Direction.</p>'}
     <p class="err" role="alert"></p><div class="actions"><button type="button" class="btn" data-fermer>Annuler</button><button class="btn primaire" type="submit">${histo ? (f ? 'Enregistrer la correction' : 'Enregistrer la facture historique') : 'Enregistrer le brouillon'}</button></div></form>`, { large: true });
   const zl = $('#lignes', d);
@@ -258,7 +258,7 @@ export async function vueFacture(z, { args }) {
         ${peutAnnuler ? '<button class="btn danger-l" id="bann">Annuler</button>' : ''}
         ${boutonsAvis(peutAvis)}
         ${peutPayer ? `<button class="btn primaire" id="bpai">${ic('plus')}Enregistrer un paiement</button>` : ''}</div></div>
-    ${estHisto ? `<div class="bandeau">${ic('info')}<span><b>Facture historique.</b> Établie hors de GroupSystem le ${dfr(f.date_emission)} sous le n° ${esc(f.numero)}, saisie le ${dfr(f.created_at)} par ${esc(f.etabli_par)}. Elle n’a pas été émise par GroupSystem : pas de code ni de QR de vérification.</span></div>` : ''}
+    ${estHisto ? `<div class="bandeau">${ic('info')}<span><b>Facture historique.</b> Établie hors de G7M ERP le ${dfr(f.date_emission)} sous le n° ${esc(f.numero)}, saisie le ${dfr(f.created_at)} par ${esc(f.etabli_par)}. Elle n’a pas été émise par G7M ERP : pas de code ni de QR de vérification.</span></div>` : ''}
     ${f.statut === 'en_attente' ? `<div class="bandeau">${ic('horloge')}<span>En attente de validation par la Direction (${f.validations.filter((v) => v.decision === 'valide').length}/${f.requis}).${f.created_by === ctx.moi.id && direction() ? ' Vous avez établi cette facture : un autre membre de la Direction doit la valider.' : ''}</span></div>` : ''}
     ${f.statut === 'brouillon' && f.motif ? `<div class="bandeau rouge">${ic('alerte')}<span>${esc(f.motif)}. Corrigez puis soumettez à nouveau.</span></div>` : ''}
     ${f.etat === 'en_retard' ? `<div class="bandeau rouge">${ic('alerte')}<span>Échéance dépassée depuis le ${dfr(f.date_echeance)} : ${fcfa(f.reste)} restent à encaisser.</span></div>` : ''}
@@ -422,7 +422,7 @@ export async function vueFactureFournisseur(z, { args }) {
   z.innerHTML = `<a class="retour" href="#/compta/fournisseurs-factures">${ic('retour')}Factures fournisseurs</a>
     <div class="page-tete fiche-tete"><div><p class="surtitre">Facture fournisseur · ${esc(f.fournisseur)} · réf. ${esc(f.reference)}</p><h1>${esc(f.numero)} ${etat(f.etat)}</h1></div>
       <div class="page-actions">${peutAnnuler ? '<button class="btn danger-l" id="bann">Annuler</button>' : ''}${boutonsAvis(peutAvis)}${peutRegler ? `<button class="btn primaire" id="breg">${ic('plus')}Enregistrer un règlement</button>` : ''}</div></div>
-    ${estHisto ? `<div class="bandeau">${ic('info')}<span><b>Dépense historique.</b> Facture du ${dfr(f.date_facture)} traitée avant GroupSystem, saisie le ${dfr(f.created_at)} par ${esc(f.etabli_par)}, sans nouveau circuit de validation.</span></div>` : ''}
+    ${estHisto ? `<div class="bandeau">${ic('info')}<span><b>Dépense historique.</b> Facture du ${dfr(f.date_facture)} traitée avant G7M ERP, saisie le ${dfr(f.created_at)} par ${esc(f.etabli_par)}, sans nouveau circuit de validation.</span></div>` : ''}
     ${f.statut === 'en_attente' ? `<div class="bandeau">${ic('horloge')}<span>En attente de la Direction : ${valides} validation${valides > 1 ? 's' : ''} sur ${f.requis}.${f.requis > 1 ? ' Ce montant demande deux personnes différentes.' : ''}</span></div>` : ''}
     <div class="fiche"><div>
       <div class="carte"><div class="montants"><div><small>Total TTC</small><b>${fcfa(f.total_ttc)}</b></div><div><small>Réglé</small><b class="e">${fcfa(f.montant_regle)}</b></div><div><small>Reste à régler</small><b class="${f.reste ? 's' : ''}">${fcfa(f.reste)}</b></div></div>

@@ -26,7 +26,7 @@ const DEPARTEMENTS = [
 ];
 
 // Créations hors caisse proposées par le bouton « Nouveau ».
-const NOUVEAUX = [['facture', 'Facture client', 'Brouillon, validé par la Direction'], ['fh', 'Facture historique', 'Déjà établie sur papier : garde son numéro et sa date'], ['ff', 'Facture fournisseur', 'Facture reçue, à valider puis régler'], ['ffh', 'Dépense historique', 'Déjà traitée avant GroupSystem']];
+const NOUVEAUX = [['facture', 'Facture client', 'Brouillon, validé par la Direction'], ['fh', 'Facture historique', 'Déjà établie sur papier : garde son numéro et sa date'], ['ff', 'Facture fournisseur', 'Facture reçue, à valider puis régler'], ['ffh', 'Dépense historique', 'Déjà traitée avant G7M ERP']];
 
 // Sous-menu de la Comptabilité.
 const MENU_COMPTA = [
@@ -83,8 +83,8 @@ surErreurs({ nonConnecte: () => { ctx.moi = null; ecranConnexion(); }, changer: 
 // ---------- Connexion ----------
 const marque = (titre, sous) => `<div class="marque"><span class="logo-puce"><img src="/logo-g7m.png" alt="Groupe 7M Services"></span><div><b>${esc(titre)}</b><small>${esc(sous)}</small></div></div>`;
 function ecranConnexion() {
-  document.title = 'Connexion · G7M ERP';
-  $('#app').innerHTML = `<div class="connexion"><div class="cx-cote"><div>${marque('G7M ERP', 'Groupe 7M Services')}<h1>La gestion de l'entreprise, au même endroit.</h1><p>Comptabilité, caisse et validations de la Direction, avec des documents vérifiables par QR code.</p></div><small>Pointe-Noire, République du Congo</small></div>
+  document.title = 'Connexion · Groupe 7M Services';
+  $('#app').innerHTML = `<div class="connexion"><div class="cx-cote"><div>${marque('Groupe 7M Services', 'G7M ERP · Gestion intégrée')}<h1>La gestion de l'entreprise, au même endroit.</h1><p>Comptabilité, caisse et validations de la Direction, avec des documents vérifiables par QR code.</p></div><small>Pointe-Noire, République du Congo</small></div>
     <form class="cx-form" autocomplete="on"><img class="cx-logo" src="/logo-g7m.png" alt="Groupe 7M Services"><h2>Connexion</h2><p class="sous">Entrez vos identifiants personnels.</p>
       <label for="email">Adresse email</label><input id="email" name="email" type="email" autocomplete="username" required>
       <label for="mdp">Mot de passe</label><input id="mdp" name="password" type="password" autocomplete="current-password" required>
@@ -134,7 +134,7 @@ function coque() {
   const reglages = [['/reglages/utilisateurs', 'Utilisateurs', a('admin')], ['/reglages/parametres', 'Paramètres', a('admin')], ['/reglages/audit', "Journal d'audit", a('admin') || a('valider') || a('coordination')]].filter((x) => x[2]);
   $('#app').innerHTML = `<div class="coque">
     <aside class="lat" id="nav" aria-label="Menu principal">
-      <div class="lat-tete">${marque('G7M ERP', 'Groupe 7M Services')}<button class="btn-ic lat-fermer" id="navfermer" aria-label="Fermer le menu">${ic('fermer')}</button></div>
+      <div class="lat-tete">${marque('Groupe 7M Services', 'G7M ERP · Gestion intégrée')}<button class="btn-ic lat-fermer" id="navfermer" aria-label="Fermer le menu">${ic('fermer')}</button></div>
       <nav class="lat-defile">
         <div class="grp">Départements</div>
         ${DEPARTEMENTS.filter((d) => !d.plusTard).map((d) => d.actif ? `<div class="dep ouvert" data-dep="${d.cle}"><button class="dep-tete" aria-expanded="true">${ic(d.icone)}<span>${esc(d.nom)}</span>${ic('fleche', 'chevron')}</button>
@@ -216,7 +216,7 @@ async function afficher() {
   $$('[data-lien]').forEach((l) => l.classList.toggle('actif', chemin === l.dataset.lien || chemin.startsWith(l.dataset.lien + '/')));
   const dep = chemin.startsWith('/compta') ? 'Comptabilité et finances' : chemin.startsWith('/reglages') ? 'Réglages' : chemin.startsWith('/module') ? 'Départements' : 'Mon espace';
   $('#fil').innerHTML = `<span>${esc(dep)}</span>${ic('fleche')}<b>${esc(titre)}</b>`;
-  document.title = `${titre} · G7M ERP`;
+  document.title = `${titre} · Groupe 7M Services`;
   const zone = $('#vue');
   zone.classList.remove('entre'); void zone.offsetWidth; zone.classList.add('entre');
   zone.innerHTML = '<div class="squelette"><div></div><div></div><div></div></div>';

@@ -261,7 +261,8 @@ export async function brouillard(c) {
   const au = c.url.searchParams.get('au') ? dateValide(c.url.searchParams.get('au')) : aujourdhui();
   const avant = await q(c, "SELECT COALESCE(SUM(CASE sens WHEN 'E' THEN montant ELSE -montant END),0) s FROM mouvements WHERE annule=0 AND date<?", du).first('s');
   const ouverture = p.solde_ouverture + avant;
-  const { results } = await q(c, `SELECT m.*, u.nom AS saisi_par, d.numero AS doc_numero FROM mouvements m
+  const { results } = await q(c, `SELECT m.*, u.nom AS saisi_par, d.numero AS doc_numero,
+    (SELECT COUNT(*) FROM fichiers f WHERE f.retire=0 AND ((f.cible_type='mouvement' AND f.cible_id=m.id) OR (m.doc_id IS NOT NULL AND f.cible_type='document' AND f.cible_id=m.doc_id))) AS nb_fichiers FROM mouvements m
     LEFT JOIN users u ON u.id=m.created_by LEFT JOIN documents d ON d.id=m.doc_id
     WHERE m.date BETWEEN ? AND ? ORDER BY m.date, m.id`, du, au).all();
   let s = ouverture, entrees = 0, sorties = 0;

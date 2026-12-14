@@ -1,6 +1,6 @@
-# GroupSystem – Ressources humaines – Elite Paie
+# G7M ERP – Ressources humaines – Elite Paie
 
-Copie indépendante d'Elite Paie, intégrée à GroupSystem (G7M ERP) comme module officiel de paie.
+Copie indépendante d'Elite Paie, intégrée à G7M ERP (G7M ERP) comme module officiel de paie.
 
 ## Les deux projets
 
@@ -13,21 +13,21 @@ Copie indépendante d'Elite Paie, intégrée à GroupSystem (G7M ERP) comme modu
 | Clé du coffre-fort | secret `ELITE_VAULT_KEY` de l'original | secret `ELITE_VAULT_KEY` propre, différent |
 | Adresse | `https://g7m-plateforme.elitemediacg.workers.dev/paie` | `https://g7m-plateforme.elitemediacg.workers.dev/rh/paie` |
 | Cookie de session | `ep_session` (chemin `/`) | `g7m_paie_session` (chemin `/rh/paie`, Secure) |
-| Menu GroupSystem | aucun (adresse directe) | Ressources humaines → Elite Paie |
+| Menu G7M ERP | aucun (adresse directe) | Ressources humaines → Elite Paie |
 
 Les deux évoluent séparément : rien dans ce dossier ne lit ni n'écrit la base, les fichiers ou la
 configuration de l'original, et l'original n'a pas été modifié.
 
-## Comment le module s'insère dans GroupSystem
+## Comment le module s'insère dans G7M ERP
 
 - `src/paie.js` (Worker `g7m-plateforme`) aiguille `/rh/paie/*` vers le Worker `g7m-rh-paie` par la liaison
   de service `PAIE_G7M`, avant tout le reste du routeur ; `/paie/*` reste aiguillé vers l'original (`PAIE`).
-  Les routes de GroupSystem (`/`, `/#/…`, `/api/*`, `/v/*`, `/verifier`, `/qr/*`, `/imprimer/*`) ne se
+  Les routes de G7M ERP (`/`, `/#/…`, `/api/*`, `/v/*`, `/verifier`, `/qr/*`, `/imprimer/*`) ne se
   chevauchent pas avec `/rh/paie`.
 - L'application Next.js est compilée avec `basePath = /rh/paie` : toutes ses pages, ses API
   (`/rh/paie/api/...`) et ses fichiers statiques (`/rh/paie/_next/...`) restent sous ce préfixe.
-- Le menu Ressources humaines de GroupSystem (`public/js/app.js`, `DEPARTEMENTS`) ouvre `/rh/paie`.
-  Dans le module, la barre latérale reprend celle de GroupSystem (Départements, Comptabilité et finances,
+- Le menu Ressources humaines de G7M ERP (`public/js/app.js`, `DEPARTEMENTS`) ouvre `/rh/paie`.
+  Dans le module, la barre latérale reprend celle de G7M ERP (Départements, Comptabilité et finances,
   Ressources humaines → Elite Paie) et ramène à la Comptabilité par `/#/compta/tableau`.
 
 ## Modifications apportées à la copie (par rapport à l'original)
@@ -36,14 +36,14 @@ Uniquement l'identité visuelle et l'isolement ; aucune fonctionnalité retirée
 
 - Charte G7M : `src/app/globals.css` (jetons de couleur marine `#13305F`, orange `#F36B12`, bleu `#2f62b5`,
   typographie Segoe UI, en-têtes de tableaux), `src/components/ui.tsx` (bouton principal orange, bouton
-  marine, interrupteurs), `src/components/logo.tsx` (logo Groupe 7M Services, « GroupSystem · Ressources
+  marine, interrupteurs), `src/components/logo.tsx` (logo Groupe 7M Services, « G7M ERP · Ressources
   humaines · Elite Paie »), `public/logo-g7m.png`, `public/favicon.svg`.
-- Navigation : `src/components/shell.tsx` (barre latérale marine de GroupSystem, fil d'Ariane
-  GroupSystem › Ressources humaines › Elite Paie, bouton « Nouveau » orange).
-- Écrans de connexion : `src/app/(auth)/layout.tsx` (présentation de la connexion GroupSystem, lien de
+- Navigation : `src/components/shell.tsx` (barre latérale marine de G7M ERP, fil d'Ariane
+  G7M ERP › Ressources humaines › Elite Paie, bouton « Nouveau » orange).
+- Écrans de connexion : `src/app/(auth)/layout.tsx` (présentation de la connexion G7M ERP, lien de
   retour, mention que les comptes du module sont distincts).
 - Textes : titre des pages, objet du message de réinitialisation, mention des conditions d'utilisation,
-  pied des PDF (« GroupSystem · Elite Paie ») et couleurs des bulletins PDF (`src/lib/pdf.ts`).
+  pied des PDF (« G7M ERP · Elite Paie ») et couleurs des bulletins PDF (`src/lib/pdf.ts`).
 - Isolement : cookie `g7m_paie_session` limité à `/rh/paie` (`src/server/auth.ts`), clés `localStorage`
   préfixées `g7m_paie_`, `basePath` `/rh/paie` (`scripts/cf-build.mjs`, `wrangler.jsonc`), Worker, base et
   stockage propres (`wrangler.jsonc`), `COOKIE_SECURE=1`.
@@ -82,7 +82,7 @@ Le Worker `g7m-rh-paie` doit exister avant le déploiement de `g7m-plateforme`, 
 
 ## Phase suivante : connexion unique et échanges
 
-Prévu, non activé : GroupSystem pourra transmettre au module une identité signée (en-tête ajouté dans
+Prévu, non activé : G7M ERP pourra transmettre au module une identité signée (en-tête ajouté dans
 `src/paie.js`, vérifié par le module avec un secret partagé dédié), et le module pourra exposer à la
 Comptabilité les écritures de paie déjà produites (`/api/accounting`, écritures SYSCOHADA) sans fusion
 des bases.

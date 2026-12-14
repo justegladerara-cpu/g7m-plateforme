@@ -298,6 +298,17 @@ r = await ext.c.get(`/api/fichiers/${fid}/contenu`);
 verif(r.s === 200 && r.h.get('content-type') === 'application/pdf' && r.h.get('content-security-policy')?.includes('sandbox'), 'pièce lisible, servie en bac à sable');
 r = await compta.c.get(`/api/fichiers?cible_type=ff&cible_id=${ff}`);
 verif(r.s === 200 && (r.j.fichiers || r.j).length === 1, 'pièce listée sur la facture');
+r = await compta.c.get('/api/mouvements?du=2000-01-01&au=2100-12-31');
+const bonJ = r.j.lignes.find((m) => !m.annule);
+r = await compta.c.brut('/api/fichiers?categorie=piece_caisse', pdf, `bon ${bonJ.numero} signé.pdf`);
+verif(r.s === 201, 'pièce de caisse signée importée sans rattachement');
+const fpc = r.j.id;
+r = await compta.c.put(`/api/fichiers/${fpc}`, { categorie: 'piece_caisse', cible_type: 'mouvement', cible_id: bonJ.id, cible_libelle: bonJ.numero, description: 'Démo' });
+verif(r.s === 200, 'pièce signée classée et rattachée au bon');
+r = await compta.c.get('/api/mouvements?du=2000-01-01&au=2100-12-31');
+verif(r.j.lignes.find((m) => m.id === bonJ.id).nb_fichiers === 1, 'le brouillard compte la pièce jointe du bon');
+verif((await ext.c.put(`/api/fichiers/${fpc}`, { categorie: 'autre' })).s === 403, 'le comptable externe ne reclasse pas un document');
+verif((await compta.c.put(`/api/fichiers/${fpc}`, { cible_type: 'mouvement', cible_id: 0 })).s === 400, 'rattachement sans pièce refusé');
 
 console.log('Fiscalité et états');
 r = await compta.c.get(`/api/fiscal/echeances?annee=${annee}`);

@@ -7,7 +7,7 @@ import { Permission, Plan, Role, permissionsFor, planAllows } from "@/lib/permis
 
 import { BASE } from "@/lib/base-path";
 
-// Cookie propre à la copie intégrée dans GroupSystem : l'Elite Paie originale (/paie, cookie « ep_session »)
+// Cookie propre à la copie intégrée dans G7M ERP : l'Elite Paie originale (/paie, cookie « ep_session »)
 // et G7M ERP (cookie « __Host-g7m ») sont servies sur la même adresse ; chacune garde sa session à part.
 export const SESSION_COOKIE = "g7m_paie_session";
 const COOKIE_PATH = BASE || "/";

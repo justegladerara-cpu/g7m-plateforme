@@ -1,6 +1,7 @@
 // Caisse de la Direction : brouillard, pièces (liste et fiche), avances, formulaires de création.
 import { $, $$, esc, ic, api, toast, fcfa, nb, dfr, hfr, auj, badge, STATUTS, MODES, tableau, entete, etatVide, fenetre, fermerFenetre, formulaire, confirmerPuis, entierChamp } from './ui.js';
 import { ctx, a, saisie, direction, aller } from './contexte.js';
+import { piecesJointes } from './ged.js';
 
 export const NOMS_TYPES = {
   DD: 'Demande de décaissement', PJM: 'Pièce justificative manquante', ARR: 'Arrêté de caisse',
@@ -47,11 +48,19 @@ export async function vueBrouillard(z, { q }) {
       { titre: 'Entrée', num: true, tri: (m) => (m.sens === 'E' ? m.montant : 0), classe: 'e', rendu: (m) => (m.sens === 'E' ? nb(m.montant) : '') },
       { titre: 'Sortie', num: true, tri: (m) => (m.sens === 'S' ? m.montant : 0), classe: 's', rendu: (m) => (m.sens === 'S' ? nb(m.montant) : '') },
       { titre: 'Solde', cle: 'solde', num: true, rendu: (m) => nb(m.solde) },
-      { titre: 'Bon', rendu: (m) => `<a class="btn petit" href="/imprimer/bon/${m.id}" target="_blank" rel="noopener" title="Imprimer le bon ${esc(m.numero)}" aria-label="Imprimer le bon ${esc(m.numero)}">${ic('imprimer')}</a>` },
+      { titre: 'Bon', rendu: (m) => `<span class="actions-ligne"><a class="btn petit" href="/imprimer/bon/${m.id}" target="_blank" rel="noopener" title="Imprimer le bon ${esc(m.numero)}" aria-label="Imprimer le bon ${esc(m.numero)}">${ic('imprimer')}</a><button class="btn petit" data-pjmv="${m.id}" data-num="${esc(m.numero)}" data-tiers="${esc(m.tiers || '')}" title="Bon signé et justificatifs" aria-label="Pièces jointes du bon ${esc(m.numero)}">${ic('documents')}${m.nb_fichiers ? `<small>${m.nb_fichiers}</small>` : ''}</button></span>` },
       ...(peutAnnuler ? [{ titre: '', rendu: (m) => (!m.annule && !m.doc_id ? `<button class="btn petit danger-l" data-annmv="${m.id}" data-num="${esc(m.numero)}">Annuler</button>` : '') }] : []),
     ],
   });
   $('#tbr').addEventListener('click', (e) => {
+    const pj = e.target.closest('[data-pjmv]');
+    if (pj) {
+      e.stopPropagation();
+      const f = fenetre(`Bon ${pj.dataset.num} : pièces jointes`, '<div id="pjmv"></div><div class="actions"><button type="button" class="btn" data-fermer>Fermer</button></div>');
+      f.addEventListener('close', () => rafraichir(), { once: true });
+      piecesJointes($('#pjmv', f), { cible_type: 'mouvement', cible_id: +pj.dataset.pjmv, cible_libelle: pj.dataset.num, tiers: pj.dataset.tiers, categories: ['piece_caisse', 'justificatif', 'recu'], titre: 'Bon signé et justificatifs' });
+      return;
+    }
     const bt = e.target.closest('[data-annmv]');
     if (bt) confirmerPuis({ titre: `Annuler le bon ${bt.dataset.num}`, texte: "L'annulation est définitive et tracée : la ligne reste visible, barrée, et une écriture d'extourne est passée en comptabilité.", motif: 'Motif de l’annulation', motifRequis: true, motDePasse: true, danger: true, bouton: "Confirmer l'annulation" },
       async (v) => { await api(`/api/mouvements/${bt.dataset.annmv}/annuler`, { method: 'POST', body: v }); toast('Annulation enregistrée'); rafraichir(); });
@@ -136,9 +145,11 @@ export async function vueDetail(z, { args }) {
         <dl class="det">${ligne('Date', dfr(d.date))}${ligne('Objet', esc(d.objet))}${ligne('Tiers', esc(d.tiers))}${details}</dl>${tableauLignes}</div>
       <div class="colonne">
         <div class="carte"><h2>Historique</h2><ol class="histo">${histo.map((h) => `<li class="${h.cls || ''}">${ic(h.ic)}<div><span>${h.t}</span>${h.at ? `<small>${hfr(h.at)}</small>` : ''}</div></li>`).join('')}</ol></div>
+        <div id="pj"></div>
         ${d.code ? `<div class="carte verif"><h2>Vérification publique</h2><img src="/qr/${esc(d.code)}.svg" alt="QR code de vérification" width="112" height="112"><p>Code <b class="code">${esc(d.code)}</b></p><a href="/v/${esc(d.code)}" target="_blank" rel="noopener" class="lien">Ouvrir la page de vérification</a></div>` : ''}
       </div></div>`;
 
+  piecesJointes($('#pj', z), { cible_type: 'document', cible_id: d.id, cible_libelle: d.numero, tiers: d.tiers || '', categories: ['piece_caisse', 'justificatif', 'recu', 'facture'], titre: 'Pièce signée et justificatifs' });
   const apres = async (msg) => { toast(msg); rafraichir(); };
   if (peutValider) {
     $('#bval').onclick = () => confirmerPuis({ titre: `Valider ${d.numero}`, texte: `Votre signature scannée sera apposée sur cette pièce${d.montant ? ` de <b>${fcfa(d.montant)}</b>` : ''}, et l’action sera enregistrée à votre nom.`, motif: 'Commentaire (facultatif)', motDePasse: true, bouton: 'Je valide et je signe' },

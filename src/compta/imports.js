@@ -49,7 +49,7 @@ export const MODELES = {
   paiements: {
     titre: 'Paiements historiques',
     colonnes: [
-      ['facture', 'N° de facture', true, 'Numéro de la facture déjà enregistrée dans GroupSystem.'],
+      ['facture', 'N° de facture', true, 'Numéro de la facture déjà enregistrée dans G7M ERP.'],
       ['date', 'Date du paiement', true, 'Antérieure à la date de reprise (JJ/MM/AAAA).'],
       ['montant', 'Montant', true, 'En FCFA.'],
       ['mode', 'Mode de paiement', false, 'Espèces, Chèque, Virement bancaire, Mobile Money, Carte bancaire ou Autre. Vide : virement.'],
@@ -402,8 +402,8 @@ async function modele(c, type, format) {
     ['Une ligne par élément', '', 'Remplissez la feuille « Données » à partir de la ligne 2. Ne modifiez pas la ligne des titres.'],
     ['Dates', '', 'JJ/MM/AAAA (ex. 15/03/2026) ou date Excel.'],
     ['Montants', '', 'En FCFA, sans décimales. Les espaces sont acceptés (1 250 000).'],
-    ['Doublons', '', 'Une ligne déjà présente dans GroupSystem est signalée et ignorée : rien n’est jamais écrasé.'],
-    ['Vérification', '', 'Après le dépôt du fichier, GroupSystem montre ce qui sera créé, les doublons et les erreurs. Rien n’est enregistré avant votre confirmation.']];
+    ['Doublons', '', 'Une ligne déjà présente dans G7M ERP est signalée et ignorée : rien n’est jamais écrasé.'],
+    ['Vérification', '', 'Après le dépôt du fichier, G7M ERP montre ce qui sera créé, les doublons et les erreurs. Rien n’est enregistré avant votre confirmation.']];
   const feuilles = [
     { nom: 'Données', lignes: [entetes], largeurs: M.colonnes.map((x) => Math.max(14, Math.min(40, x[1].length + 6))), textes: M.colonnes.map((x, i) => (['numero', 'facture', 'niu', 'rccm', 'telephone', 'reference', 'paye_reference', 'regle_reference', 'reference_client', 'compte_produit', 'compte_charge'].includes(x[0]) ? i : -1)).filter((i) => i >= 0) },
     { nom: 'Notice', lignes: notice, largeurs: [30, 12, 90] },

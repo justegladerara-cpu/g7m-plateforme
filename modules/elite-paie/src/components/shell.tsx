@@ -92,8 +92,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     localStorage.setItem(COLLAPSE_KEY, JSON.stringify(v));
   };
 
-  // Barre latérale à la charte GroupSystem (G7M ERP, public/app.css .lat / .dep-tete / .dep-sous) :
-  // les départements de GroupSystem, Ressources humaines ouvert sur Elite Paie et ses rubriques.
+  // Barre latérale à la charte G7M ERP (G7M ERP, public/app.css .lat / .dep-tete / .dep-sous) :
+  // les départements de G7M ERP, Ressources humaines ouvert sur Elite Paie et ses rubriques.
   const nav = (
     <nav aria-label="Navigation principale" className="scroll-dark flex-1 overflow-y-auto px-2.5 pb-4 pt-2">
       <div className="mx-2.5 mb-1.5 mt-4 text-[11px] font-bold uppercase tracking-[0.8px] text-[#8fa2c4]">Départements</div>
@@ -141,7 +141,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           );
         })}
       </div>
-      {/* Même liste que le menu de GroupSystem : Comptabilité, Ressources humaines, Secrétariat de direction. */}
+      {/* Même liste que le menu de G7M ERP : Comptabilité, Ressources humaines, Secrétariat de direction. */}
       <a href="/#/module/secretariat" className="flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-[14.5px] font-medium text-[#aebbd3] no-underline hover:bg-white/[0.07]">
         <FileText className="h-5 w-5 shrink-0" /><span className="flex-1 truncate">Secrétariat de direction</span>
         <small className="shrink-0 rounded-[10px] border border-white/[0.18] px-1.5 text-[10px] text-[#8fa2c4]">Bientôt</small>
@@ -156,7 +156,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside className={cx("no-print fixed inset-y-0 left-0 z-50 flex w-[284px] max-w-[86vw] flex-col bg-ink-900 text-[#dbe3f1] transition-transform duration-300 ease-out lg:w-[272px] lg:translate-x-0",
         open ? "translate-x-0 shadow-2xl" : "-translate-x-full")}>
         <div className="flex h-[60px] shrink-0 items-center justify-between border-b border-white/[0.08] px-3.5">
-          <Link href={homeFor(me.perms)} aria-label="Accueil Elite Paie (GroupSystem)" className="rounded-lg no-underline"><EliteLogo dark /></Link>
+          <Link href={homeFor(me.perms)} aria-label="Accueil Elite Paie (G7M ERP)" className="rounded-lg no-underline"><EliteLogo dark /></Link>
           <button className="flex h-10 w-10 items-center justify-center rounded-lg text-white hover:bg-white/10 lg:hidden cursor-pointer" onClick={() => setOpen(false)} aria-label="Fermer le menu"><X className="h-5 w-5" /></button>
         </div>
         <div className="pt-3"><CompanySwitcher /></div>
@@ -172,7 +172,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex h-[60px] items-center gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
           <button className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 lg:hidden cursor-pointer" onClick={() => setOpen(true)} aria-label="Ouvrir le menu"><Menu className="h-5 w-5" /></button>
           <nav aria-label="Fil d'Ariane" className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap text-sm text-[#5d6879] xl:flex">
-            <a href="/#/compta/tableau" className="hover:underline">GroupSystem</a><ChevronRight className="h-3.5 w-3.5" />
+            <a href="/#/compta/tableau" className="hover:underline">G7M ERP</a><ChevronRight className="h-3.5 w-3.5" />
             <span>Ressources humaines</span><ChevronRight className="h-3.5 w-3.5" /><b className="text-[#1b2433]">Elite Paie</b>
           </nav>
           <button onClick={() => setSearch(true)} aria-label="Rechercher (Ctrl+K)"
@@ -380,7 +380,7 @@ function HelpPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div>
             <h2 className="text-base font-semibold text-ink-900">Aide et glossaire</h2>
-            <p className="text-xs text-slate-500">Les notions de paie utilisées dans Elite Paie (GroupSystem)</p>
+            <p className="text-xs text-slate-500">Les notions de paie utilisées dans Elite Paie (G7M ERP)</p>
           </div>
           <button onClick={onClose} aria-label="Fermer" className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"><X className="h-5 w-5" /></button>
         </div>

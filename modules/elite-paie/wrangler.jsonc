@@ -1,5 +1,5 @@
 {
-  // GroupSystem – Ressources humaines – Elite Paie : copie intégrée d'Elite Paie, servie sous /rh/paie par
+  // G7M ERP – Ressources humaines – Elite Paie : copie intégrée d'Elite Paie, servie sous /rh/paie par
   // G7M ERP (Worker g7m-plateforme, liaison de service PAIE_G7M). Indépendante de l'Elite Paie originale
   // (Worker elite-paie-g7m, base elite-paie, servie sous /paie) : base D1, stockage KV et secret propres.
   // Pas d'identifiants : la base « g7m-rh-paie » et l'espace KV sont créés au premier déploiement.
