@@ -1,6 +1,7 @@
 node_modules
 .next
-data
+/data
+/data-3100
 .env*.local
 *.tsbuildinfo
 next-env.d.ts
