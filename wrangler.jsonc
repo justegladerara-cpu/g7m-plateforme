@@ -8,14 +8,19 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/v/*", "/verifier", "/qr/*", "/imprimer/*", "/paie", "/paie/*"]
+    "run_worker_first": ["/api/*", "/v/*", "/verifier", "/qr/*", "/imprimer/*", "/paie", "/paie/*", "/rh/paie", "/rh/paie/*"]
   },
   "d1_databases": [
     // Pas d'identifiant : la base est créée automatiquement dans le compte Cloudflare au premier déploiement.
     // Les tables et le premier administrateur sont mis en place par le Worker lui-même (src/amorce.js).
     { "binding": "DB", "database_name": "g7m-plateforme" }
   ],
-  // Elite Paie (Worker séparé, sa propre base) servie sous /paie.
-  "services": [{ "binding": "PAIE", "service": "elite-paie-g7m" }],
+  // Paie : Workers séparés, chacun avec sa propre base (voir src/paie.js et modules/elite-paie/README-G7M.md).
+  //   PAIE_G7M -> g7m-rh-paie   : module Ressources humaines – Elite Paie (/rh/paie), source modules/elite-paie
+  //   PAIE     -> elite-paie-g7m : Elite Paie originale conservée (/paie)
+  "services": [
+    { "binding": "PAIE_G7M", "service": "g7m-rh-paie" },
+    { "binding": "PAIE", "service": "elite-paie-g7m" }
+  ],
   "observability": { "enabled": true }
 }
