@@ -45,7 +45,7 @@ const NAV: { id: string; title: string; items: NavItem[] }[] = [
   ] },
 ];
 const ALL_ITEMS = NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.title })));
-const COLLAPSE_KEY = "ep_nav_replie";
+const COLLAPSE_KEY = "g7m_paie_nav_replie"; // préfixe propre : l'original (/paie) partage la même adresse
 
 /** Actions de création accessibles partout (menu « Nouveau » et recherche). */
 interface QuickAction { key: string; path: string; label: string; desc: string; icon: React.ElementType; perm: Permission }
@@ -92,70 +92,89 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     localStorage.setItem(COLLAPSE_KEY, JSON.stringify(v));
   };
 
+  // Barre latérale à la charte GroupSystem (G7M ERP, public/app.css .lat / .dep-tete / .dep-sous) :
+  // les départements de GroupSystem, Ressources humaines ouvert sur Elite Paie et ses rubriques.
   const nav = (
-    <nav aria-label="Navigation principale" className="scroll-thin flex-1 overflow-y-auto px-3 pb-4 pt-2">
-      {groups.map((g) => {
-        const replie = replies.includes(g.id) && !g.items.some((i) => isActive(path, i.href));
-        return (
-          <div key={g.id} className="pt-3">
-            <button onClick={() => toggleGroup(g.id)} aria-expanded={!replie}
-              className="group flex w-full items-center justify-between rounded-md px-2.5 pb-1 pt-1 text-[11px] font-medium uppercase tracking-[0.08em] text-slate-400 hover:text-slate-600 cursor-pointer">
-              {g.title}
-              <ChevronDown className={cx("h-3.5 w-3.5 opacity-0 transition group-hover:opacity-100", replie && "-rotate-90 opacity-100")} />
-            </button>
-            <div className={cx("grid transition-[grid-template-rows] duration-200", replie ? "grid-rows-[0fr]" : "grid-rows-[1fr]")}>
-              <ul className="space-y-px overflow-hidden">
-                {g.items.map((i) => {
-                  const locked = !can(i.perm);
-                  const active = isActive(path, i.href);
-                  const Icon = i.icon;
-                  return (
-                    <li key={i.href}>
-                      <Link href={locked ? "/entreprise?tab=abonnement" : i.href} tabIndex={replie ? -1 : undefined}
-                        title={locked ? "Module inclus à partir du plan Business" : i.desc}
-                        aria-current={active ? "page" : undefined}
-                        className={cx("group flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] transition-colors duration-150 lg:min-h-9",
-                          active ? "bg-white font-medium text-ink-900 shadow-[0_1px_2px_rgb(13_31_60/0.06)] ring-1 ring-[var(--line)]" : "text-slate-600 hover:bg-slate-900/[0.04] hover:text-ink-900",
-                          locked && "opacity-60")}>
-                        <Icon className={cx("h-[17px] w-[17px] shrink-0", active ? "text-brand-600" : "text-slate-400 group-hover:text-slate-600")} />
-                        <span className="flex-1 truncate">{i.label}</span>
-                        {locked && <Lock className="h-3.5 w-3.5" />}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
+    <nav aria-label="Navigation principale" className="scroll-dark flex-1 overflow-y-auto px-2.5 pb-4 pt-2">
+      <div className="mx-2.5 mb-1.5 mt-4 text-[11px] font-bold uppercase tracking-[0.8px] text-[#8fa2c4]">Départements</div>
+      <a href="/#/compta/tableau" className="flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-[14.5px] font-semibold text-[#e6ecf6] no-underline hover:bg-white/[0.07]">
+        <Calculator className="h-5 w-5 shrink-0" /><span className="flex-1 truncate">Comptabilité et finances</span>
+      </a>
+      <div className="flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-[14.5px] font-semibold text-white">
+        <UsersRound className="h-5 w-5 shrink-0" /><span className="flex-1 truncate">Ressources humaines</span><ChevronDown className="h-4 w-4 opacity-70" />
+      </div>
+      <div className="ml-2.5 border-l border-white/[0.12] pb-1.5 pl-3">
+        <div className="mx-2.5 mb-0.5 mt-1.5 text-[11px] font-bold uppercase tracking-[0.6px] text-[#f9a76f]">Elite Paie</div>
+        {groups.map((g) => {
+          const replie = replies.includes(g.id) && !g.items.some((i) => isActive(path, i.href));
+          return (
+            <div key={g.id} className="pt-1.5">
+              <button onClick={() => toggleGroup(g.id)} aria-expanded={!replie}
+                className="group flex w-full items-center justify-between rounded-md px-2.5 pb-0.5 pt-1 text-[11px] font-bold uppercase tracking-[0.6px] text-[#8fa2c4] hover:text-white cursor-pointer">
+                {g.title}
+                <ChevronDown className={cx("h-3.5 w-3.5 opacity-0 transition group-hover:opacity-100", replie && "-rotate-90 opacity-100")} />
+              </button>
+              <div className={cx("grid transition-[grid-template-rows] duration-200", replie ? "grid-rows-[0fr]" : "grid-rows-[1fr]")}>
+                <ul className="space-y-px overflow-hidden">
+                  {g.items.map((i) => {
+                    const locked = !can(i.perm);
+                    const active = isActive(path, i.href);
+                    const Icon = i.icon;
+                    return (
+                      <li key={i.href}>
+                        <Link href={locked ? "/entreprise?tab=abonnement" : i.href} tabIndex={replie ? -1 : undefined}
+                          title={locked ? "Module inclus à partir du plan Business" : i.desc}
+                          aria-current={active ? "page" : undefined}
+                          className={cx("group flex min-h-11 items-center gap-2.5 rounded-[7px] px-2.5 text-[14px] no-underline transition-colors duration-150 lg:min-h-9",
+                            active ? "bg-white font-bold text-ink-900" : "text-[#c9d4e7] hover:bg-white/[0.07] hover:text-white",
+                            locked && "opacity-60")}>
+                          <Icon className={cx("h-[17px] w-[17px] shrink-0", active ? "text-g7m-500" : "text-[#8fa2c4] group-hover:text-white")} />
+                          <span className="flex-1 truncate">{i.label}</span>
+                          {locked && <Lock className="h-3.5 w-3.5" />}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
+      <a href="/" className="mt-3 flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-[14px] font-medium text-[#aebbd3] no-underline hover:bg-white/[0.07] hover:text-white">
+        <ChevronLeft className="h-5 w-5 shrink-0" /><span className="flex-1 truncate">Tous les départements</span>
+      </a>
     </nav>
   );
 
   return (
-    <div className="min-h-screen lg:pl-[248px]">
+    <div className="min-h-screen lg:pl-[272px]">
       <a href="#contenu" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[90] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-brand-700 focus:shadow-lg">Aller au contenu</a>
       {/* Barre latérale claire */}
-      <aside className={cx("no-print fixed inset-y-0 left-0 z-50 flex w-[284px] max-w-[86vw] flex-col border-r border-[var(--line)] bg-[#f9fafb] transition-transform duration-300 ease-out lg:w-[248px] lg:translate-x-0",
+      <aside className={cx("no-print fixed inset-y-0 left-0 z-50 flex w-[284px] max-w-[86vw] flex-col bg-ink-900 text-[#dbe3f1] transition-transform duration-300 ease-out lg:w-[272px] lg:translate-x-0",
         open ? "translate-x-0 shadow-2xl" : "-translate-x-full")}>
-        <div className="flex h-14 shrink-0 items-center justify-between px-4">
-          <Link href={homeFor(me.perms)} aria-label="Accueil Elite Paie" className="rounded-lg"><EliteLogo /></Link>
-          <button className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 lg:hidden cursor-pointer" onClick={() => setOpen(false)} aria-label="Fermer le menu"><X className="h-5 w-5" /></button>
+        <div className="flex h-[60px] shrink-0 items-center justify-between border-b border-white/[0.08] px-3.5">
+          <Link href={homeFor(me.perms)} aria-label="Accueil Elite Paie (GroupSystem)" className="rounded-lg no-underline"><EliteLogo dark /></Link>
+          <button className="flex h-10 w-10 items-center justify-center rounded-lg text-white hover:bg-white/10 lg:hidden cursor-pointer" onClick={() => setOpen(false)} aria-label="Fermer le menu"><X className="h-5 w-5" /></button>
         </div>
-        <CompanySwitcher />
+        <div className="pt-3"><CompanySwitcher /></div>
         {nav}
-        <div className="border-t border-[var(--line)] px-4 py-3 text-[11px] text-slate-500">
-          <span className="font-medium text-slate-600">{ROLES[me.role]}</span> · Plan {PLANS[me.plan].label}
+        <div className="border-t border-white/[0.08] px-4 py-3 text-[11px] text-[#9fb0cf]">
+          <span className="font-semibold text-white">{ROLES[me.role]}</span> · Plan {PLANS[me.plan].label}
         </div>
       </aside>
       {open && <div className="fixed inset-0 z-40 bg-ink-950/40 animate-fade-in lg:hidden" onClick={() => setOpen(false)} />}
 
       {/* Barre supérieure */}
       <header className="no-print sticky top-0 z-30 border-b border-[var(--line)] bg-white/90 backdrop-blur-md">
-        <div className="flex h-14 items-center gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
+        <div className="flex h-[60px] items-center gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
           <button className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 lg:hidden cursor-pointer" onClick={() => setOpen(true)} aria-label="Ouvrir le menu"><Menu className="h-5 w-5" /></button>
+          <nav aria-label="Fil d'Ariane" className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap text-sm text-[#5d6879] xl:flex">
+            <a href="/#/compta/tableau" className="hover:underline">GroupSystem</a><ChevronRight className="h-3.5 w-3.5" />
+            <span>Ressources humaines</span><ChevronRight className="h-3.5 w-3.5" /><b className="text-[#1b2433]">Elite Paie</b>
+          </nav>
           <button onClick={() => setSearch(true)} aria-label="Rechercher (Ctrl+K)"
-            className="hidden h-9 min-w-0 w-[min(30rem,42vw)] items-center gap-2 rounded-lg border border-transparent bg-slate-100/80 px-3 text-sm text-slate-500 transition-colors hover:border-[var(--line)] hover:bg-white md:flex cursor-pointer">
+            className="hidden h-9 min-w-0 w-[min(30rem,42vw)] xl:w-[min(22rem,24vw)] items-center gap-2 rounded-lg border border-transparent bg-slate-100/80 px-3 text-sm text-slate-500 transition-colors hover:border-[var(--line)] hover:bg-white md:flex cursor-pointer">
             <Search className="h-4 w-4 shrink-0" /><span className="flex-1 truncate text-left">Rechercher un salarié, une page, une action…</span>
             <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-sans text-[10px] font-medium text-slate-500">Ctrl K</kbd>
           </button>
@@ -191,7 +210,7 @@ function QuickCreate() {
   return (
     <div className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" aria-label="Créer"
-        className="flex h-11 w-11 items-center justify-center gap-1.5 rounded-lg bg-ink-900 text-sm font-medium text-white shadow-sm transition-colors hover:bg-ink-800 sm:h-9 sm:w-auto sm:px-3 cursor-pointer">
+        className="flex h-11 w-11 items-center justify-center gap-1.5 rounded-lg bg-g7m-500 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-g7m-600 sm:h-9 sm:w-auto sm:px-3 cursor-pointer">
         <Plus className="h-4 w-4" /><span className="hidden sm:inline">Nouveau</span>
       </button>
       {open && (
@@ -359,7 +378,7 @@ function HelpPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div>
             <h2 className="text-base font-semibold text-ink-900">Aide et glossaire</h2>
-            <p className="text-xs text-slate-500">Les notions de paie utilisées dans Elite Paie</p>
+            <p className="text-xs text-slate-500">Les notions de paie utilisées dans Elite Paie (GroupSystem)</p>
           </div>
           <button onClick={onClose} aria-label="Fermer" className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"><X className="h-5 w-5" /></button>
         </div>
@@ -422,7 +441,7 @@ function ProfileMenu({ onHelp }: { onHelp: () => void }) {
 }
 
 type Notif = { id: string; niveau: "urgent" | "attention" | "info"; titre: string; texte: string; lien: string };
-const LUES_KEY = "ep_notifs_lues";
+const LUES_KEY = "g7m_paie_notifs_lues";
 
 /** Cloche des échéances : alertes calculées par le serveur, marquées lues dans ce navigateur. */
 function NotificationBell() {

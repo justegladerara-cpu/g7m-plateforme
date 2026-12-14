@@ -1,42 +1,50 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
 
 /* ==========================================================================
-   Elite Paie — système de design v2 (« registre financier »)
+   GroupSystem · Ressources humaines · Elite Paie
+   Identité G7M (référence : module Comptabilité et finances de GroupSystem, public/app.css) :
+   marine #13305F pour la structure, orange #F36B12 pour l'action, bleu #2f62b5 pour les liens et
+   l'information, typographie Segoe UI. Les noms de jetons d'Elite Paie (ink, brand, accent) sont gardés
+   pour ne rien changer aux écrans : seules leurs valeurs suivent la charte G7M.
+   Ancienne charte Elite Paie (« registre financier ») :
    Surfaces claires, filets fins, typographie Inter à chiffres tabulaires,
    bleu institutionnel pour l'action, marine pour le texte, or réservé à l'identité.
    Toutes les couleurs, rayons, ombres et durées sont centralisés ici.
    ========================================================================== */
 @theme {
-  --font-sans: "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
 
-  /* Marine institutionnel (texte, titres, éléments forts) */
-  --color-ink-950: #08142a;
-  --color-ink-900: #0d1f3c;
-  --color-ink-800: #142b50;
-  --color-ink-700: #1d3a66;
-  --color-ink-600: #2a4b7c;
+  /* Marine G7M (texte, titres, éléments forts) : --marine #13305F, --marine-f #0d2347, --marine-2 #1c3f78 */
+  --color-ink-950: #0d2347;
+  --color-ink-900: #13305F;
+  --color-ink-800: #1c3f78;
+  --color-ink-700: #26508f;
+  --color-ink-600: #33609f;
 
-  /* Bleu de marque (actions, état actif, liens) */
-  --color-brand-50: #eef4ff;
-  --color-brand-100: #dbe6fe;
-  --color-brand-200: #bfd3fd;
-  --color-brand-300: #93b4f8;
-  --color-brand-400: #6190f0;
-  --color-brand-500: #3a6fe0;
-  --color-brand-600: #2456c7;
-  --color-brand-700: #1d45a3;
-  --color-brand-800: #1c3b84;
-  --color-brand-900: #1b3269;
+  /* Bleu G7M (liens, état actif, information) : --bleu #2f62b5 */
+  --color-brand-50: #e9f0fb;
+  --color-brand-100: #d6e3f7;
+  --color-brand-200: #b6cdef;
+  --color-brand-300: #8eb0e4;
+  --color-brand-400: #5f8bd2;
+  --color-brand-500: #4273c4;
+  --color-brand-600: #2f62b5;
+  --color-brand-700: #264f94;
+  --color-brand-800: #1c3f78;
+  --color-brand-900: #13305F;
 
-  /* Or discret (identité uniquement) */
-  --color-accent-300: #e3cb8f;
-  --color-accent-400: #d4b26a;
-  --color-accent-500: #b8913f;
+  /* Orange G7M (action principale, identité) : --orange #F36B12, --orange-f #d95a06, --orange-c #fff3ea */
+  --color-g7m-50: #fff3ea;
+  --color-g7m-100: #ffe2cc;
+  --color-g7m-500: #F36B12;
+  --color-g7m-600: #d95a06;
+  --color-accent-300: #f9a76f;
+  --color-accent-400: #F36B12;
+  --color-accent-500: #d95a06;
 
-  --radius-card: 12px;
+  --radius-card: 10px;
   --radius-control: 8px;
-  --shadow-card: 0 1px 2px rgb(13 31 60 / 0.04);
+  --shadow-card: 0 1px 2px rgb(19 48 95 / 0.06), 0 1px 3px rgb(19 48 95 / 0.08);
   --shadow-raised: 0 2px 4px -1px rgb(13 31 60 / 0.06), 0 10px 24px -6px rgb(13 31 60 / 0.14);
   --shadow-overlay: 0 24px 56px -12px rgb(8 20 42 / 0.32);
 
@@ -49,12 +57,12 @@
 
 :root {
   color-scheme: light;
-  --app-bg: #f7f8fa;
-  --app-text: #0f1b2d;
-  --line: #e4e8ee;
+  --app-bg: #f4f6fa;
+  --app-text: #1b2433;
+  --line: #e1e6ee;
   --line-soft: #eef1f5;
-  --muted: #667085;
-  --focus: 0 0 0 3px rgb(58 111 224 / 0.25);
+  --muted: #5d6879;
+  --focus: 0 0 0 3px rgb(243 107 18 / 0.30);
   --dur-fast: 120ms;
   --dur: 180ms;
   /* Échelle d'espacement : 4, 8, 16, 24, 32, 48, 64, 96 px */
@@ -71,7 +79,7 @@ body {
   font-feature-settings: "cv11", "ss03";
 }
 
-::selection { background: rgb(58 111 224 / 0.18); }
+::selection { background: rgb(243 107 18 / 0.18); }
 
 /* Focus clavier visible et homogène */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
@@ -103,10 +111,12 @@ body {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: #fbfcfd;
-  color: #667085;
-  font-weight: 500;
+  background: #f8fafc;
+  color: #5d6879;
+  font-weight: 700;
   font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
   text-align: left;
   padding: 0.625rem 1rem;
   border-bottom: 1px solid var(--line);
@@ -171,7 +181,7 @@ body {
 
 /* Barre de progression */
 .progress { height: 6px; border-radius: 9999px; background: #eef1f5; overflow: hidden; }
-.progress > span { display: block; height: 100%; border-radius: inherit; background: var(--color-brand-600); transition: width 0.4s ease; }
+.progress > span { display: block; height: 100%; border-radius: inherit; background: var(--color-g7m-500); transition: width 0.4s ease; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

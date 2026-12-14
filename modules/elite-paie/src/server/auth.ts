@@ -5,7 +5,12 @@ import crypto from "node:crypto";
 import { q, q1 } from "./db";
 import { Permission, Plan, Role, permissionsFor, planAllows } from "@/lib/permissions";
 
-export const SESSION_COOKIE = "ep_session";
+import { BASE } from "@/lib/base-path";
+
+// Cookie propre à la copie intégrée dans GroupSystem : l'Elite Paie originale (/paie, cookie « ep_session »)
+// et G7M ERP (cookie « __Host-g7m ») sont servies sur la même adresse ; chacune garde sa session à part.
+export const SESSION_COOKIE = "g7m_paie_session";
+const COOKIE_PATH = BASE || "/";
 const SESSION_DAYS = 7;
 
 export const sha256 = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
@@ -29,7 +34,7 @@ export async function createSession(userId: string, companyId: string | null) {
     sha256(token), userId, companyId, expires.toISOString(),
   ]);
   (await cookies()).set(SESSION_COOKIE, token, {
-    httpOnly: true, sameSite: "lax", secure: process.env.COOKIE_SECURE === "1", path: "/", expires,
+    httpOnly: true, sameSite: "lax", secure: process.env.COOKIE_SECURE === "1", path: COOKIE_PATH, expires,
   });
 }
 
@@ -37,7 +42,7 @@ export async function destroySession() {
   const c = await cookies();
   const t = c.get(SESSION_COOKIE)?.value;
   if (t) await q("DELETE FROM sessions WHERE token_hash=$1", [sha256(t)]);
-  c.delete(SESSION_COOKIE);
+  c.delete({ name: SESSION_COOKIE, path: COOKIE_PATH });
 }
 
 export interface Ctx {

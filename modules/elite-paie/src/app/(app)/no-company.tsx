@@ -25,10 +25,10 @@ export default function NoCompany({ name }: { name: string }) {
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
         <EliteLogo />
         <h1 className="mt-6 text-lg font-semibold">Bonjour {name}</h1>
-        <p className="mt-1 text-sm text-slate-500">Vous n'êtes rattaché(e) à aucune entreprise. Créez-en une pour commencer.</p>
+        <p className="mt-1 text-sm text-slate-500">Vous n'êtes rattaché(e) à aucune entreprise. Créez un espace entreprise pour commencer.</p>
         <div className="mt-5 space-y-4">
           <Field label="Raison sociale" required><Input value={rs} onChange={(e) => setRs(e.target.value)} /></Field>
-          <Button className="w-full" loading={busy} onClick={create}>Créer mon entreprise</Button>
+          <Button className="w-full" loading={busy} onClick={create}>Créer un espace entreprise</Button>
           <Button className="w-full" variant="ghost" onClick={async () => { await apiFetch("/api/auth/logout", { body: {} }); goTo("/connexion"); }}>Se déconnecter</Button>
         </div>
       </div>

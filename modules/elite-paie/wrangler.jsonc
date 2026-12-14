@@ -1,14 +1,19 @@
 {
-  // Elite Paie en ligne : Worker servi sous /paie par G7M ERP (liaison de service).
+  // GroupSystem – Ressources humaines – Elite Paie : copie intégrée d'Elite Paie, servie sous /rh/paie par
+  // G7M ERP (Worker g7m-plateforme, liaison de service PAIE_G7M). Indépendante de l'Elite Paie originale
+  // (Worker elite-paie-g7m, base elite-paie, servie sous /paie) : base D1, stockage KV et secret propres.
+  // Pas d'identifiants : la base « g7m-rh-paie » et l'espace KV sont créés au premier déploiement.
+  // Secret à poser une fois (jamais dans le dépôt) : ELITE_VAULT_KEY = 32 octets aléatoires en base64
+  //   (clé de chiffrement du coffre-fort, différente de celle de l'original).
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "elite-paie-g7m",
+  "name": "g7m-rh-paie",
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "workers_dev": true,
-  "vars": { "NEXT_PUBLIC_TARGET": "cloudflare", "NEXT_PUBLIC_BASE_PATH": "/paie" },
-  "d1_databases": [{ "binding": "DB", "database_name": "elite-paie", "database_id": "1ab8ee5c-26d3-4a3b-8225-1233be6569ac" }],
-  "kv_namespaces": [{ "binding": "FICHIERS", "id": "e44852706b6f482084d449a914b8288f" }],
+  "vars": { "NEXT_PUBLIC_TARGET": "cloudflare", "NEXT_PUBLIC_BASE_PATH": "/rh/paie", "COOKIE_SECURE": "1" },
+  "d1_databases": [{ "binding": "DB", "database_name": "g7m-rh-paie" }],
+  "kv_namespaces": [{ "binding": "FICHIERS" }],
   "observability": { "enabled": true }
 }

@@ -9,9 +9,10 @@ import type { Modele } from "./permissions";
 
 type RGB = [number, number, number];
 const THEMES: Record<Modele, { head: RGB; accent: RGB; soft: RGB; headText: RGB; netFill: RGB }> = {
-  essentiel: { head: [255, 255, 255], accent: [36, 86, 199], soft: [238, 244, 255], headText: [13, 31, 60], netFill: [36, 86, 199] },
-  corporate: { head: [13, 31, 60], accent: [13, 31, 60], soft: [241, 245, 249], headText: [255, 255, 255], netFill: [13, 31, 60] },
-  moderne: { head: [238, 244, 255], accent: [29, 69, 163], soft: [238, 244, 255], headText: [27, 50, 105], netFill: [184, 145, 63] },
+  // Charte G7M : marine #13305F (19,48,95), orange #F36B12 (243,107,18).
+  essentiel: { head: [255, 255, 255], accent: [19, 48, 95], soft: [244, 246, 250], headText: [19, 48, 95], netFill: [243, 107, 18] },
+  corporate: { head: [19, 48, 95], accent: [19, 48, 95], soft: [241, 245, 249], headText: [255, 255, 255], netFill: [19, 48, 95] },
+  moderne: { head: [255, 243, 234], accent: [28, 63, 120], soft: [244, 246, 250], headText: [19, 48, 95], netFill: [243, 107, 18] },
 };
 
 const fmt = (v: number | undefined | null) => (v === undefined || v === null || v === 0 ? "" : num(v));
@@ -190,7 +191,7 @@ function drawPayslip(doc: jsPDF, p: PayslipDoc, logo: string | null, modele: Mod
     doc.text(lines, M, 284 - lines.length * 3);
   }
   doc.text("Pour vous aider à faire valoir vos droits, conservez ce bulletin de paie sans limitation de durée.", M, 287);
-  doc.text("Généré avec Elite Paie", W - M, 287, { align: "right" });
+  doc.text("GroupSystem · Elite Paie", W - M, 287, { align: "right" });
 }
 
 export function payslipsPdf(list: PayslipDoc[], logo: string | null, modele: Modele): jsPDF {
@@ -199,7 +200,7 @@ export function payslipsPdf(list: PayslipDoc[], logo: string | null, modele: Mod
     if (i) doc.addPage();
     drawPayslip(doc, p, logo, modele);
   });
-  doc.setProperties({ title: list.length === 1 ? `Bulletin ${list[0].numero}` : "Bulletins de paie", creator: "Elite Paie" });
+  doc.setProperties({ title: list.length === 1 ? `Bulletin ${list[0].numero}` : "Bulletins de paie", creator: "GroupSystem · Elite Paie" });
   return doc;
 }
 
@@ -228,15 +229,15 @@ export function tablePdf(opts: { title: string; subtitle?: string; company?: str
     foot: opts.foot ? [opts.foot.map(cell)] : undefined,
     theme: "striped",
     styles: { fontSize: 7.5, cellPadding: 1.5 },
-    headStyles: { fillColor: [13, 31, 60] },
-    footStyles: { fillColor: [238, 244, 255], textColor: [27, 50, 105], fontStyle: "bold" },
+    headStyles: { fillColor: [19, 48, 95] },
+    footStyles: { fillColor: [255, 243, 234], textColor: [19, 48, 95], fontStyle: "bold" },
     columnStyles: colStyles,
     didDrawPage: () => {
       doc.setFontSize(7);
       doc.setTextColor(148, 163, 184);
       const h = doc.internal.pageSize.getHeight();
       if (opts.note) doc.text(opts.note, 12, h - 6);
-      doc.text(`Elite Paie · page ${doc.getNumberOfPages()}`, W - 12, h - 6, { align: "right" });
+      doc.text(`GroupSystem · Elite Paie · page ${doc.getNumberOfPages()}`, W - 12, h - 6, { align: "right" });
     },
   });
   return doc;

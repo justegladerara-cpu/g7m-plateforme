@@ -3,8 +3,8 @@ import "./globals.css";
 import { UiProvider } from "@/components/ui";
 
 export const metadata: Metadata = {
-  title: { default: "Elite Paie", template: "%s · Elite Paie" },
-  description: "Logiciel de paie et RH pour les entreprises du Congo-Brazzaville.",
+  title: { default: "Elite Paie · Ressources humaines · GroupSystem", template: "%s · Elite Paie · GroupSystem" },
+  description: "GroupSystem (G7M ERP), module Ressources humaines : Elite Paie.",
   icons: { icon: "/favicon.svg" },
 };
 

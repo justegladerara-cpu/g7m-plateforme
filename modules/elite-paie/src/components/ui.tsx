@@ -13,8 +13,8 @@ export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Bool
    ========================================================================== */
 type BtnVariant = "primary" | "secondary" | "ghost" | "danger" | "dark" | "accent";
 const BTN: Record<BtnVariant, string> = {
-  primary: "bg-brand-600 text-white hover:bg-brand-700 shadow-[0_1px_2px_rgb(13_31_60/0.12),inset_0_1px_0_rgb(255_255_255/0.08)]",
-  accent: "bg-ink-900 text-white hover:bg-ink-800 shadow-[0_1px_2px_rgb(13_31_60/0.12)]",
+  primary: "bg-g7m-500 font-semibold text-white hover:bg-g7m-600 shadow-[0_1px_2px_rgb(19_48_95/0.12)]" /* G7M : .btn.primaire orange */,
+  accent: "bg-ink-900 font-semibold text-white hover:bg-ink-800 shadow-[0_1px_2px_rgb(19_48_95/0.12)]" /* G7M : .btn.secondaire marine */,
   secondary: "bg-white text-slate-700 border border-[#d0d5dd] hover:bg-slate-50 hover:text-ink-900 shadow-[0_1px_2px_rgb(13_31_60/0.05)]",
   ghost: "text-slate-600 hover:bg-slate-100 hover:text-ink-900",
   danger: "bg-red-600 text-white hover:bg-red-700 shadow-sm",
@@ -95,7 +95,7 @@ export function MoneyInput({ value, onChange, ...p }: { value: number; onChange:
 export function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label?: string; disabled?: boolean }) {
   return (
     <button type="button" role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)} className="inline-flex min-h-9 items-center gap-2.5 text-left text-sm text-slate-700 disabled:opacity-50 cursor-pointer">
-      <span className={cx("relative h-5 w-9 shrink-0 rounded-full transition-colors duration-200", checked ? "bg-brand-600" : "bg-slate-300")}>
+      <span className={cx("relative h-5 w-9 shrink-0 rounded-full transition-colors duration-200", checked ? "bg-g7m-500" : "bg-slate-300")}>
         <span className={cx("absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all duration-200", checked ? "left-[18px]" : "left-0.5")} />
       </span>
       {label}

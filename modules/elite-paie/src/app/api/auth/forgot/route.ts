@@ -12,7 +12,7 @@ export const POST = api(async (req: Request) => {
   const u = await q1<any>("SELECT id, email, name FROM users WHERE email=$1", [d.email]);
   if (u) {
     const { url, minutes } = await creerLienReinitialisation(u.id, new URL(req.url).origin);
-    deposerMessage(u.email, "Elite Paie — réinitialisation de votre mot de passe",
+    deposerMessage(u.email, "GroupSystem · Elite Paie — réinitialisation de votre mot de passe",
       `Bonjour ${u.name || ""},\n\nPour choisir un nouveau mot de passe, ouvrez ce lien (valable ${minutes} minutes, utilisable une seule fois) :\n${url}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe actuel reste valable.`);
     await audit(null, u.id, "Demande de réinitialisation du mot de passe", u.email);
   }
