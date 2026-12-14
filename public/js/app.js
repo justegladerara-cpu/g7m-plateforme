@@ -10,18 +10,19 @@ import { vueBanques, vueBanque, vueRapprochement, vueCheques, vueCheque } from '
 import { vueDocuments } from './ged.js';
 import { vueFiscalite, vueEtats, vueBalanceAux } from './fiscal.js';
 
-// Départements de l'entreprise. Seule la Comptabilité est en service ; les autres arrivent module par module.
+// Départements de l'entreprise. Le menu n'affiche pour l'instant que la Comptabilité, les Ressources humaines
+// (paie : Elite Paie, application séparée servie sous /rh/paie, voir src/paie.js) et le Secrétariat de direction.
+// Les autres (plusTard) restent définis mais hors du menu : ils y reviendront module par module.
 const DEPARTEMENTS = [
   { cle: 'compta', nom: 'Comptabilité et finances', icone: 'compta', actif: true },
-  { cle: 'administration', nom: 'Administration', icone: 'admin' },
-  // Ressources humaines : module Elite Paie (application séparée, servie sous /rh/paie ; voir src/paie.js).
-  { cle: 'rh', nom: 'Ressources humaines', icone: 'rh', lien: '/rh/paie', sous: [['/rh/paie', 'Elite Paie']] },
+  { cle: 'rh', nom: 'Ressources humaines', icone: 'rh', lien: '/rh/paie', sous: [['/rh/paie', 'Paie']] },
   { cle: 'secretariat', nom: 'Secrétariat de direction', icone: 'secretariat' },
-  { cle: 'commercial', nom: 'Commercial', icone: 'commercial' },
-  { cle: 'achats', nom: 'Achats et fournisseurs', icone: 'achats' },
-  { cle: 'operations', nom: 'Opérations et exploitation', icone: 'operations' },
-  { cle: 'ged', nom: 'Gestion documentaire', icone: 'documents' },
-  { cle: 'direction', nom: 'Direction générale', icone: 'direction' },
+  { cle: 'administration', nom: 'Administration', icone: 'admin', plusTard: true },
+  { cle: 'commercial', nom: 'Commercial', icone: 'commercial', plusTard: true },
+  { cle: 'achats', nom: 'Achats et fournisseurs', icone: 'achats', plusTard: true },
+  { cle: 'operations', nom: 'Opérations et exploitation', icone: 'operations', plusTard: true },
+  { cle: 'ged', nom: 'Gestion documentaire', icone: 'documents', plusTard: true },
+  { cle: 'direction', nom: 'Direction générale', icone: 'direction', plusTard: true },
 ];
 
 // Créations hors caisse proposées par le bouton « Nouveau ».
@@ -136,7 +137,7 @@ function coque() {
       <div class="lat-tete">${marque('G7M ERP', 'Groupe 7M Services')}<button class="btn-ic lat-fermer" id="navfermer" aria-label="Fermer le menu">${ic('fermer')}</button></div>
       <nav class="lat-defile">
         <div class="grp">Départements</div>
-        ${DEPARTEMENTS.map((d) => d.actif ? `<div class="dep ouvert" data-dep="${d.cle}"><button class="dep-tete" aria-expanded="true">${ic(d.icone)}<span>${esc(d.nom)}</span>${ic('fleche', 'chevron')}</button>
+        ${DEPARTEMENTS.filter((d) => !d.plusTard).map((d) => d.actif ? `<div class="dep ouvert" data-dep="${d.cle}"><button class="dep-tete" aria-expanded="true">${ic(d.icone)}<span>${esc(d.nom)}</span>${ic('fleche', 'chevron')}</button>
           <div class="dep-sous">${lecteur() ? MENU_COMPTA.map((g) => `${g.titre ? `<div class="sous-grp">${esc(g.titre)}</div>` : ''}${g.liens.map(([h, t]) => `<a href="#${h}" data-lien="${h}">${esc(t)}<span class="pastille" data-pastille="${h}" hidden></span></a>`).join('')}`).join('') : '<p class="lat-note">Vous n’avez pas encore accès à ce module.</p>'}</div></div>`
           : d.lien ? `<div class="dep" data-dep="${d.cle}"><a class="dep-tete" href="${d.lien}">${ic(d.icone)}<span>${esc(d.nom)}</span>${ic('fleche', 'chevron')}</a>
             <div class="dep-sous" style="display:block">${d.sous.map(([h, t]) => `<a href="${h}">${esc(t)}</a>`).join('')}</div></div>` : `<a class="dep-tete inactif" href="#/module/${d.cle}" data-lien="/module/${d.cle}">${ic(d.icone)}<span>${esc(d.nom)}</span><small class="bientot">Bientôt</small></a>`).join('')}

@@ -141,8 +141,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           );
         })}
       </div>
-      <a href="/" className="mt-3 flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-[14px] font-medium text-[#aebbd3] no-underline hover:bg-white/[0.07] hover:text-white">
-        <ChevronLeft className="h-5 w-5 shrink-0" /><span className="flex-1 truncate">Tous les départements</span>
+      {/* Même liste que le menu de GroupSystem : Comptabilité, Ressources humaines, Secrétariat de direction. */}
+      <a href="/#/module/secretariat" className="flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-[14.5px] font-medium text-[#aebbd3] no-underline hover:bg-white/[0.07]">
+        <FileText className="h-5 w-5 shrink-0" /><span className="flex-1 truncate">Secrétariat de direction</span>
+        <small className="shrink-0 rounded-[10px] border border-white/[0.18] px-1.5 text-[10px] text-[#8fa2c4]">Bientôt</small>
       </a>
     </nav>
   );
