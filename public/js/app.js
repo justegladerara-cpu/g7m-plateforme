@@ -137,7 +137,7 @@ function coque() {
         <div class="grp">Départements</div>
         ${DEPARTEMENTS.map((d) => d.actif ? `<div class="dep ouvert" data-dep="${d.cle}"><button class="dep-tete" aria-expanded="true">${ic(d.icone)}<span>${esc(d.nom)}</span>${ic('fleche', 'chevron')}</button>
           <div class="dep-sous">${lecteur() ? MENU_COMPTA.map((g) => `${g.titre ? `<div class="sous-grp">${esc(g.titre)}</div>` : ''}${g.liens.map(([h, t]) => `<a href="#${h}" data-lien="${h}">${esc(t)}<span class="pastille" data-pastille="${h}" hidden></span></a>`).join('')}`).join('') : '<p class="lat-note">Vous n’avez pas encore accès à ce module.</p>'}</div></div>`
-          : `<a class="dep-tete inactif" href="#/module/${d.cle}" data-lien="/module/${d.cle}">${ic(d.icone)}<span>${esc(d.nom)}</span><small class="bientot">Bientôt</small></a>`).join('')}
+          : d.cle === 'rh' ? `<a class="dep-tete simple" href="/paie" data-lien="/paie">${ic(d.icone)}<span>${esc(d.nom)}</span><small class="bientot">Paie</small></a>` : `<a class="dep-tete inactif" href="#/module/${d.cle}" data-lien="/module/${d.cle}">${ic(d.icone)}<span>${esc(d.nom)}</span><small class="bientot">Bientôt</small></a>`).join('')}
         ${reglages.length ? `<div class="grp">Réglages</div>${reglages.map(([h, t]) => `<a class="dep-tete simple" href="#${h}" data-lien="${h}">${ic(h.includes('audit') ? 'horloge' : h.includes('util') ? 'utilisateur' : 'reglages')}<span>${esc(t)}</span></a>`).join('')}` : ''}
       </nav>
       <a class="lat-verif" href="/verifier" target="_blank" rel="noopener">${ic('verifier')}<span>Vérifier un document</span></a>
@@ -244,7 +244,7 @@ window.addEventListener('g7m:rafraichir', () => afficher());
 // ---------- Départements en préparation ----------
 async function vueModule(z, { args }) {
   const d = DEPARTEMENTS.find((x) => x.cle === args[0]);
-  if (!d || d.actif) return aller('/compta/tableau');
+  if (d && d.cle === 'rh') { location.href = '/paie'; return; } if (!d || d.actif) return aller('/compta/tableau');
   z.innerHTML = `<div class="prep">${ic(d.icone, 'prep-ic')}<span class="badge b-prep">Module en préparation</span><h1>${esc(d.nom)}</h1>
     <p>Ce département rejoindra G7M ERP dans une prochaine étape. Le module <b>Comptabilité et finances</b> est le premier en service : les autres seront ajoutés un par un, avec les mêmes accès et le même circuit de validation.</p>
     ${lecteur() ? `<a class="btn primaire" href="#/compta/tableau">Aller à la Comptabilité</a>` : ''}</div>`;

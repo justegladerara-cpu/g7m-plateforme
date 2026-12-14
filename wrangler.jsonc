@@ -8,12 +8,14 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/v/*", "/verifier", "/qr/*", "/imprimer/*"]
+    "run_worker_first": ["/api/*", "/v/*", "/verifier", "/qr/*", "/imprimer/*", "/paie", "/paie/*"]
   },
   "d1_databases": [
     // Pas d'identifiant : la base est créée automatiquement dans le compte Cloudflare au premier déploiement.
     // Les tables et le premier administrateur sont mis en place par le Worker lui-même (src/amorce.js).
     { "binding": "DB", "database_name": "g7m-plateforme" }
   ],
+  // Elite Paie (Worker séparé, sa propre base) servie sous /paie.
+  "services": [{ "binding": "PAIE", "service": "elite-paie-g7m" }],
   "observability": { "enabled": true }
 }

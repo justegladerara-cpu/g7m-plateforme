@@ -22,6 +22,7 @@ import { routesFichiers } from './compta/fichiers.js';
 import { routesFiscal } from './compta/fiscal.js';
 import { routesImports } from './compta/imports.js';
 import { routesSituation } from './compta/situation.js';
+import { aiguillerPaie } from './paie.js';
 
 const COOKIE = '__Host-g7m';
 const SESSION_MS = 12 * 3600e3;
@@ -44,6 +45,9 @@ function avecSecu(res) {
 
 export default {
   async fetch(req, env) {
+    // Applications de paie (Workers séparés) : aiguillées avant tout le reste, sans toucher à la base G7M.
+    const paie = aiguillerPaie(req, env);
+    if (paie) return paie;
     try {
       await amorcer(env);
       return avecSecu(await route(req, env));
