@@ -37,6 +37,7 @@
         $$('.sc', sec).forEach((c) => { const ok = (!fam || sec.dataset.fam === fam) && (!q || norm(c.textContent + ' ' + sec.querySelector('h2').textContent).includes(q)); c.hidden = !ok; if (ok) k++; });
         sec.hidden = k === 0; n += k;
       });
+      $$('.cat-p').forEach((p) => { p.hidden = !$$('.cat-f', p).some((x) => !x.hidden); });
       $('.cat-n').textContent = `${n} prestation${n > 1 ? 's' : ''}`;
       $('.cat-empty').hidden = n > 0;
     };
@@ -69,6 +70,22 @@
     }
     msg(el, t); return !t;
   };
+  // Envoi avec barre de progression quand des fichiers sont joints.
+  function envoyer(form) {
+    return new Promise((ok, ko) => {
+      const fd = new FormData(form);
+      const avecFichiers = [...form.querySelectorAll('input[type=file]')].some((i) => i.files.length);
+      let barre = null;
+      if (avecFichiers) { barre = document.createElement('div'); barre.className = 'up'; barre.innerHTML = '<span>Envoi des documents…</span><div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>'; $('button[type=submit]', form).before(barre); }
+      const x = new XMLHttpRequest();
+      x.open('POST', form.getAttribute('action'));
+      x.responseType = 'json';
+      if (barre) x.upload.onprogress = (e) => { if (!e.lengthComputable) return; const p = Math.round((e.loaded / e.total) * 100); $('i', barre).style.width = p + '%'; $('.prog', barre).setAttribute('aria-valuenow', p); $('span', barre).textContent = p < 100 ? `Envoi des documents : ${p} %` : 'Vérification des documents…'; };
+      x.onload = () => { barre && barre.remove(); ok({ ok: x.status >= 200 && x.status < 300, d: x.response || {} }); };
+      x.onerror = () => { barre && barre.remove(); ko(new Error('réseau')); };
+      x.send(fd);
+    });
+  }
   $$('form.form[data-form]').forEach((form) => {
     const t0 = $('[name=t0]', form); if (t0) t0.value = Date.now();
     $$('input,select,textarea', form).forEach((el) => {
@@ -92,13 +109,15 @@
       const btn = $('button[type=submit]', form), lib = btn.innerHTML;
       btn.disabled = true; btn.textContent = 'Envoi en cours…';
       try {
-        const r = await fetch(form.getAttribute('action'), { method: 'POST', body: new FormData(form) });
-        const d = await r.json().catch(() => ({}));
+        const r = await envoyer(form);
+        const d = r.d;
         if (!r.ok || !d.ok) {
+          if (window.G7) G7.toast(d.message || 'L\'envoi a échoué.', 'err');
           err.textContent = d.message || 'L\'envoi a échoué. Merci de réessayer.';
           if (d.erreurs) for (const [n, t] of Object.entries(d.erreurs)) { const el = $(`[name="${n}"]`, form); if (el && el.closest('.f')) msg(el, t); }
           return;
         }
+        if (window.G7) G7.toast(`Envoyé : référence ${d.ref}`, 'ok');
         const box = form.nextElementSibling;
         $('.ok-ref', box).textContent = d.ref;
         form.hidden = true; box.hidden = false; box.focus();

@@ -3,10 +3,13 @@
 // statut 'a_valider' : prestation complémentaire préparée, masquée au public tant que la direction ne l'a pas
 //                      publiée depuis l'espace d'administration (Prestations).
 
+import { SERVICES_PLAQUETTE, FAMILLES_PLAQUETTE, POLES, ORDRE_FAMILLES } from './services-plaquette.mjs';
+export { POLES };
+
 export const FAMILLES = [
   {
-    slug: 'mise-a-disposition-de-personnel', icone: 'team', court: 'Mise à disposition',
-    titre: 'Mise à disposition de personnel',
+    slug: 'mise-a-disposition-de-personnel', pole: 'industrie', icone: 'team', court: 'RH et mise à disposition',
+    titre: 'Ressources humaines et mise à disposition de personnel',
     accroche: 'Des agents qualifiés, déclarés et encadrés, mobilisés sur vos sites onshore et offshore, pour quelques jours ou pour plusieurs années.',
     intro: [
       'La mise à disposition de personnel est le premier métier de Groupe 7M Services. Nous recrutons, employons et encadrons des agents techniques que nous détachons auprès de vos équipes. Vous dirigez le travail sur le terrain ; nous restons l\'employeur et prenons en charge toute la gestion administrative, sociale et fiscale.',
@@ -27,9 +30,9 @@ export const FAMILLES = [
     ],
   },
   {
-    slug: 'travaux-et-maintenance', icone: 'tool', court: 'Travaux et maintenance',
-    titre: 'Travaux et maintenance industriels',
-    accroche: 'Électricité, tuyauterie, chaudronnerie et maintenance : des équipes techniques pour vos chantiers et vos installations en exploitation.',
+    slug: 'travaux-et-maintenance', pole: 'industrie', icone: 'tool', court: 'Industrie et construction',
+    titre: 'Industrie, construction et maintenance',
+    accroche: 'Construction industrielle, bâtiment, tuyauterie, soudure, électricité, chaudronnerie et maintenance : des équipes techniques pour vos chantiers et vos installations.',
     intro: [
       'Nos électriciens, pipefitters, chaudronniers et manœuvres interviennent chaque mois sur des installations pétrolières et industrielles de la région de Pointe-Noire, à terre comme en mer.',
       'Nous constituons des équipes adaptées à chaque intervention, qu\'il s\'agisse de travaux neufs, de modifications, d\'arrêts techniques ou de maintenance courante, en appliquant strictement vos procédures et vos permis de travail.',
@@ -48,9 +51,9 @@ export const FAMILLES = [
     ],
   },
   {
-    slug: 'services-aux-entreprises', icone: 'building', court: 'Services aux entreprises',
-    titre: 'Services aux entreprises',
-    accroche: 'Gardiennage, fourniture de matériel industriel et services généraux : ce qui permet à vos sites de fonctionner chaque jour.',
+    slug: 'services-aux-entreprises', pole: 'industrie', icone: 'shield', court: 'Sécurité et services',
+    titre: 'Sécurité et services aux entreprises',
+    accroche: 'Gardiennage et sécurité des sites, et services qui font fonctionner vos installations au quotidien.',
     intro: [
       'Au-delà du personnel technique, Groupe 7M Services prend en charge des services indispensables au fonctionnement de vos sites : la surveillance de vos installations, l\'approvisionnement en matériel industriel et, sur demande, des services généraux.',
       'Vous confiez ces tâches à un prestataire local, déjà présent auprès d\'entreprises du secteur de l\'énergie, qui facture clairement et rend compte chaque mois.',
@@ -68,7 +71,7 @@ export const FAMILLES = [
     ],
   },
   {
-    slug: 'recrutement-et-placement', icone: 'search', court: 'Recrutement et placement',
+    slug: 'recrutement-et-placement', pole: 'industrie', icone: 'search', court: 'Recrutement et placement',
     titre: 'Recrutement et placement',
     accroche: 'Trouver les bons profils pour vos postes : définition du besoin, recherche, présélection, évaluation et intégration.',
     intro: [
@@ -89,7 +92,7 @@ export const FAMILLES = [
     ],
   },
   {
-    slug: 'externalisation-et-accompagnement-rh', icone: 'folder', court: 'Externalisation RH',
+    slug: 'externalisation-et-accompagnement-rh', pole: 'industrie', icone: 'folder', court: 'Externalisation RH',
     titre: 'Externalisation et accompagnement RH',
     accroche: 'Confiez tout ou partie de votre gestion du personnel : dossiers, contrats, présences, éléments de paie, déclarations et formation.',
     intro: [
@@ -109,7 +112,10 @@ export const FAMILLES = [
       'Confidentialité stricte des données du personnel.',
     ],
   },
+  ...FAMILLES_PLAQUETTE,
 ];
+// Ordre d'affichage : par pôle, puis dans l'ordre de déclaration.
+FAMILLES.sort((a, b) => ORDRE_FAMILLES.indexOf(a.slug) - ORDRE_FAMILLES.indexOf(b.slug));
 
 const S = [];
 const add = (o) => S.push(o);
@@ -299,7 +305,7 @@ add({
   formulaire: 'devis',
 });
 add({
-  slug: 'fourniture-de-materiel-industriel', famille: 'services-aux-entreprises', statut: 'actif', icone: 'box',
+  slug: 'fourniture-de-materiel-industriel', famille: 'fourniture-et-location-de-materiels', statut: 'actif', icone: 'box',
   titre: 'Fourniture de matériel industriel',
   court: 'Tubes, pièces et équipements industriels fournis sur devis, avec suivi jusqu\'à la livraison.',
   description: [
@@ -459,7 +465,7 @@ add({
   formulaire: 'prestation',
 });
 add({
-  slug: 'formation-et-developpement-des-competences', famille: 'externalisation-et-accompagnement-rh', statut: 'a_valider', icone: 'cap',
+  slug: 'formation-et-developpement-des-competences', famille: 'formation-professionnelle', statut: 'actif', icone: 'cap',
   titre: 'Formation et développement des compétences',
   court: 'Identification des besoins de formation et organisation de sessions pour vos équipes.',
   description: [
@@ -472,7 +478,7 @@ add({
   modalites: [['Session sur mesure', 'Dans vos locaux ou à l\'extérieur.']],
   avantages: [['Pertinence', 'Des formations alignées sur vos activités.']],
   faq: [['Délivrez-vous des certifications ?', 'Les certifications éventuelles sont délivrées par les organismes de formation habilités qui assurent les sessions.']],
-  complementaires: ['evaluation-des-competences', 'conseil-en-organisation-rh'],
+  complementaires: ['mise-a-disposition-personnel-technique', 'evaluation-des-competences', 'conseil-en-organisation-rh'],
   formulaire: 'prestation',
 });
 add({
@@ -493,6 +499,7 @@ add({
   formulaire: 'prestation',
 });
 
+SERVICES_PLAQUETTE.forEach(add);
 export const SERVICES = S;
 export const service = (slug) => S.find((s) => s.slug === slug);
 export const famille = (slug) => FAMILLES.find((f) => f.slug === slug);

@@ -10,7 +10,7 @@
     const r = await fetch('/api/admin' + chemin, { ...opts, headers: opts.body ? { 'content-type': 'application/json' } : {}, body: opts.body ? JSON.stringify(opts.body) : undefined });
     const d = await r.json().catch(() => ({ ok: false, message: 'Réponse inattendue.' }));
     if (r.status === 401 && chemin !== '/login') { montrerLogin(); throw new Error('auth'); }
-    if (!d.ok) { toast(d.message || 'Erreur'); throw new Error(d.message); }
+    if (!d.ok) { toast(d.message || 'Erreur'); throw Object.assign(new Error(d.message), { data: d }); }
     return d;
   }
   const modal = (html) => { $('#mc').innerHTML = html; $('#modal').hidden = false; $('#mc').querySelector('input,select,textarea,button')?.focus(); };
@@ -49,7 +49,7 @@
     },
     demandes: () => liste('demandes'),
     candidatures: () => liste('candidatures'),
-    offres, articles, prestations, compte,
+    offres, articles, prestations, reglages, compte,
   };
 
   // ---------- Demandes et candidatures ----------
@@ -105,6 +105,8 @@ ${d.items.length ? `<table><thead><tr><th>Offre</th><th>Statut</th><th>Candidatu
 <label>Titre du poste *<input id="o_titre" value="${esc(o.titre)}" maxlength="160"></label>
 <div class="grid2"><label>Métier<input id="o_metier" value="${esc(o.metier)}" list="metiers"></label><label>Lieu<input id="o_lieu" value="${esc(o.lieu || 'Pointe-Noire')}"></label>
 <label>Environnement<select id="o_environnement"><option value=""></option>${opt(['Onshore', 'Offshore', 'Onshore et offshore', 'Bureau'], o.environnement)}</select></label><label>Contrat<select id="o_contrat"><option value=""></option>${opt(['CDI', 'CDD', 'Mission', 'Stage'], o.contrat)}</select></label>
+<label>Secteur<select id="o_secteur"><option value=""></option>${opt(['Pétrole et gaz', 'Industrie', 'Construction et BTP', 'Énergie', 'Mines', 'Logistique et transport', 'Services aux entreprises', 'Informatique et numérique', 'Communication'], o.secteur)}</select></label><label>Expérience demandée<select id="o_experience"><option value=""></option>${opt(['Débutant accepté', '1 à 3 ans', '3 à 5 ans', '5 à 10 ans', 'Plus de 10 ans'], o.experience)}</select></label>
+<label>Niveau d'études<select id="o_etudes"><option value=""></option>${opt(['Sans diplôme exigé', 'CAP / BEP', 'BT / Bac', 'BTS / Bac+2', 'Licence / Bac+3', 'Master / Bac+5', 'Ingénieur'], o.etudes)}</select></label>
 <label>Nombre de postes<input id="o_nb_postes" type="number" min="1" value="${esc(o.nb_postes || '')}"></label><label>Date limite<input id="o_date_limite" type="date" value="${esc(o.date_limite || '')}"></label></div>
 <datalist id="metiers">${['Électricien', 'Électricien confirmé (electrical senior)', 'Pipefitter', 'Chaudronnier', 'Manœuvre', 'Chauffeur', 'Agent de gardiennage'].map((m) => `<option>${m}</option>`).join('')}</datalist>
 <label>Résumé (2 lignes, affiché dans la liste)<input id="o_resume" value="${esc(o.resume)}" maxlength="400"></label>
@@ -115,7 +117,7 @@ ${d.items.length ? `<table><thead><tr><th>Offre</th><th>Statut</th><th>Candidatu
 <label>Statut<select id="o_statut">${Object.entries(STO).map(([k, v]) => `<option value="${k}"${(o.statut || 'brouillon') === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
 <div class="actions"><button class="btn b1" id="osv">Enregistrer</button>${o.id ? '<button class="btn del" id="odel">Supprimer</button>' : ''}</div></div>`);
     $('#osv').onclick = async () => {
-      const b = {}; ['titre', 'metier', 'lieu', 'environnement', 'contrat', 'nb_postes', 'date_limite', 'resume', 'description', 'missions', 'profil', 'conditions', 'statut'].forEach((k) => b[k] = $('#o_' + k).value);
+      const b = {}; ['titre', 'metier', 'lieu', 'environnement', 'contrat', 'secteur', 'experience', 'etudes', 'nb_postes', 'date_limite', 'resume', 'description', 'missions', 'profil', 'conditions', 'statut'].forEach((k) => b[k] = $('#o_' + k).value);
       await api(o.id ? `/offres/${o.id}` : '/offres', { method: o.id ? 'PUT' : 'POST', body: b }); toast('Offre enregistrée'); fermer(); offres();
     };
     if (o.id) $('#odel').onclick = async () => { if (!confirm('Supprimer cette offre ? Les candidatures reçues sont conservées.')) return; await api(`/offres/${o.id}`, { method: 'DELETE' }); fermer(); offres(); };
@@ -150,6 +152,47 @@ ${d.items.length ? `<table><thead><tr><th>Titre</th><th>Rubrique</th><th>Date</t
 <div class="help">Activez une prestation pour la publier : sa fiche, sa place dans les menus, le catalogue et les formulaires apparaissent aussitôt sur le site. Les prestations marquées « À valider » ont été préparées mais ne sont pas encore proposées : publiez-les seulement si la direction confirme que l'entreprise les assure. Le lien « Aperçu » permet de relire une fiche non publiée.</div>
 ${d.familles.map((f) => `<h2>${esc(f.titre)}</h2>${d.items.filter((s) => s.famille === f.slug).map((s) => `<div class="sw"><div class="t"><b>${esc(s.titre)}</b><small>${s.statutInitial === 'actif' ? 'Prestation assurée' : 'À valider par la direction'} · <a href="${esc(s.url)}" target="_blank" rel="noopener">Aperçu</a></small></div><label class="tog"><input type="checkbox" data-s="${esc(s.slug)}"${s.visible ? ' checked' : ''} aria-label="Publier ${esc(s.titre)}"><span></span></label></div>`).join('')}`).join('')}`;
     $$('input[data-s]').forEach((c) => c.onchange = async () => { try { await api('/prestations', { method: 'PUT', body: { slug: c.dataset.s, visible: c.checked } }); toast(c.checked ? 'Prestation publiée' : 'Prestation masquée'); } catch { c.checked = !c.checked; } });
+  }
+
+
+  // ---------- Réglages : coordonnées, grille tarifaire, assistant ----------
+  async function reglages() {
+    const d = await api('/reglages'), c = d.coordonnees, t = d.tarifs, a = d.assistant;
+    const LIB = { tel1: 'Téléphone principal', tel2: 'Téléphone secondaire', whatsapp: 'Numéro WhatsApp (chiffres seuls, avec indicatif)', email: 'E-mail de contact', adresse: 'Adresse du siège', quartier: 'Quartier et ville', maps: 'Lien Google Maps (https://…)' };
+    const ligne = (l = {}) => `<div class="tl"><input class="tm" placeholder="Métier ou prestation" value="${esc(l.metier)}" maxlength="80" aria-label="Métier"><input class="tt" type="number" min="0" step="500" placeholder="Montant en FCFA" value="${esc(l.tarif || '')}" aria-label="Tarif en FCFA"><button class="btn sm del" type="button" aria-label="Retirer la ligne">×</button></div>`;
+    $('#view').innerHTML = `<h1>Réglages du site</h1>
+<section class="card wide"><h2>Coordonnées affichées sur le site</h2>
+<div class="help">Ces coordonnées remplacent automatiquement celles de toutes les pages (en-tête, pied de page, contact, boutons d'appel et WhatsApp), en moins d'une minute après l'enregistrement.</div>
+<div class="grid2">${Object.keys(LIB).map((k) => `<label>${LIB[k]}<input id="c_${k}" value="${esc(c[k])}" maxlength="200"><small class="err" id="ce_${k}"></small><small class="muted">Valeur d'origine : ${esc(d.defaut[k])}</small></label>`).join('')}</div>
+<div class="actions"><button class="btn b1" id="csv">Enregistrer les coordonnées</button><button class="btn" id="cdef">Revenir aux valeurs d'origine</button></div></section>
+<section class="card wide"><h2>Grille tarifaire (facultative)</h2>
+<div class="help">Tant que la grille n'est pas publiée, le simulateur de mise à disposition n'affiche aucun montant : il calcule seulement les jours, les effectifs et le planning. Publiez une grille uniquement avec des tarifs validés par la direction. Le site précise toujours qu'il s'agit d'une estimation indicative, hors taxes, à confirmer par devis.</div>
+<div class="grid2"><label>Unité<select id="t_unite"><option value="jour"${t.unite !== 'heure' ? ' selected' : ''}>Par jour et par personne</option><option value="heure"${t.unite === 'heure' ? ' selected' : ''}>Par heure et par personne</option></select></label></div>
+<div id="tls">${(t.lignes.length ? t.lignes : [{}]).map(ligne).join('')}</div>
+<div class="actions"><button class="btn sm" id="tadd" type="button">Ajouter une ligne</button></div>
+<label>Note affichée sous l'estimation<input id="t_note" value="${esc(t.note)}" maxlength="400"></label>
+<div class="sw"><div class="t"><b>Publier la grille sur le site</b><small>${t.publie ? 'Publiée' : 'Non publiée'}${t.maj ? ' · mise à jour le ' + dt(t.maj) : ''}</small></div><label class="tog"><input type="checkbox" id="t_publie"${t.publie ? ' checked' : ''} aria-label="Publier la grille tarifaire"><span></span></label></div>
+<div class="actions"><button class="btn b1" id="tsv">Enregistrer la grille</button></div></section>
+<section class="card wide"><h2>Assistant intelligent</h2>
+${a.branche ? `<div class="help">Un modèle d'IA est branché sur ce site. Une fois activé, l'assistant répond aux visiteurs à partir des pages publiées uniquement, et les renvoie vers un formulaire quand il ne sait pas.</div>
+<div class="sw"><div class="t"><b>Activer l'assistant intelligent</b><small>${a.actif ? 'Actif' : 'Inactif'}</small></div><label class="tog"><input type="checkbox" id="ia"${a.actif ? ' checked' : ''} aria-label="Activer l'assistant intelligent"><span></span></label></div>`
+    : `<div class="help">Aucun modèle d'IA n'est branché sur ce site. Les visiteurs disposent de l'assistant d'orientation (questions guidées et recherche dans les pages), qui ne prétend pas être une intelligence artificielle. Pour activer un assistant intelligent, il faut ajouter la liaison Workers AI au déploiement ; l'interrupteur apparaîtra alors ici.</div>`}</section>`;
+    $('#tadd').onclick = () => $('#tls').insertAdjacentHTML('beforeend', ligne());
+    $('#tls').onclick = (e) => { if (e.target.closest('.del')) e.target.closest('.tl').remove(); };
+    const envoyerC = async (vals) => {
+      $$('[id^=ce_]').forEach((x) => x.textContent = '');
+      try { await api('/coordonnees', { method: 'PUT', body: vals }); toast('Coordonnées enregistrées'); reglages(); }
+      catch (er) { const e = er.data?.erreurs || {}; Object.entries(e).forEach(([k, m]) => { const x = $('#ce_' + k); if (x) x.textContent = m; }); }
+    };
+    $('#csv').onclick = () => envoyerC(Object.fromEntries(Object.keys(LIB).map((k) => [k, $('#c_' + k).value.trim()])));
+    $('#cdef').onclick = () => { if (confirm('Remettre les coordonnées d\'origine sur tout le site ?')) envoyerC(d.defaut); };
+    $('#tsv').onclick = async () => {
+      const lignes = $$('#tls .tl').map((l) => ({ metier: $('.tm', l).value.trim(), tarif: +$('.tt', l).value })).filter((l) => l.metier && l.tarif > 0);
+      if ($('#t_publie').checked && !lignes.length) { toast('Ajoutez au moins une ligne avant de publier.'); return; }
+      const r = await api('/tarifs', { method: 'PUT', body: { unite: $('#t_unite').value, note: $('#t_note').value, publie: $('#t_publie').checked, lignes } });
+      toast(r.publie ? 'Grille publiée' : 'Grille enregistrée (non publiée)'); reglages();
+    };
+    if (a.branche) $('#ia').onchange = async (e) => { try { await api('/assistant', { method: 'PUT', body: { actif: e.target.checked } }); toast(e.target.checked ? 'Assistant activé' : 'Assistant désactivé'); } catch { e.target.checked = !e.target.checked; } };
   }
 
   // ---------- Compte ----------

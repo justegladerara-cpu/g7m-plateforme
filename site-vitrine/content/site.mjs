@@ -34,6 +34,7 @@ export const MENU = [
     { t: 'Notre façon de travailler', l: [
       ['Approche opérationnelle', '/le-groupe/approche-operationnelle/'],
       ['Qualité, sécurité et conformité', '/le-groupe/qualite-securite-conformite/'],
+      ['Démarche QHSE', '/le-groupe/qhse/'],
       ['Secteurs d\'intervention', '/le-groupe/secteurs/'],
       ['Références', '/le-groupe/references/'],
     ] },
@@ -64,6 +65,11 @@ export const MENU = [
       ['Être rappelé', '/entreprises/rappel/'],
       ['Suivre ma demande', '/entreprises/suivi/'],
       ['Questions fréquentes', '/faq/'],
+    ] },
+    { t: 'Outils en ligne', l: [
+      ['Configurateur de devis', '/entreprises/configurateur/'],
+      ['Simulateurs', '/entreprises/simulateurs/'],
+      ['Comparateur de prestations', '/services/comparateur/'],
     ] },
   ] },
   { t: 'Actualités', href: '/actualites/', cols: [

@@ -20,6 +20,9 @@ let pret = null;
 export function amorcer(env) {
   pret ||= (async () => {
     await env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)));
+    // Colonnes ajoutées en phase 2 (offres : secteur, expérience, études).
+    const { results: cols } = await env.DB.prepare('PRAGMA table_info(offres)').all();
+    for (const c of ['secteur', 'experience', 'etudes']) if (!cols.some((x) => x.name === c)) await env.DB.prepare(`ALTER TABLE offres ADD COLUMN ${c} TEXT`).run();
     const fait = await env.DB.prepare("SELECT valeur FROM reglages WHERE cle='articles_initiaux'").first('valeur');
     if (!fait) {
       const now = new Date().toISOString();

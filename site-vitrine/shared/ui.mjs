@@ -1,11 +1,11 @@
 // Gabarit commun à toutes les pages : en-tête, méga-menu, pied de page, formulaires, blocs réutilisables.
 // Utilisé à la fois par la génération des pages (scripts/build.mjs) et par le Worker (offres, actualités).
 import { SOCIETE as S, MENU } from '../content/site.mjs';
-import { FAMILLES, SERVICES } from '../content/services.mjs';
+import { FAMILLES, SERVICES, POLES } from '../content/services.mjs';
 import { FORMS } from './forms.mjs';
 
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const VERSION = '20261217';
+export const VERSION = '20261217b';
 
 const P = {
   team: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
@@ -42,6 +42,24 @@ const P = {
   target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
   file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3"/>',
+  spark: '<path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/>',
+  wind: '<path d="M9.6 4.6A2 2 0 1 1 11 8H2M12.6 19.4A2 2 0 1 0 14 16H2M17.7 7.7A2.5 2.5 0 1 1 19.5 12H2"/>',
+  pen: '<path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.6 7.6"/><circle cx="11" cy="11" r="2"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
+  video: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="M22 8l-6 4 6 4z"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/>',
+  code: '<path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/>',
+  grid: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
+  cloud: '<path d="M18 10h-1.3A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>',
+  server: '<rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/>',
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  chart: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-6"/>',
+  sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  bot: '<rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 8V4M8 14h.01M16 14h.01M9 18h6"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+  gauge: '<path d="M12 14l4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/>',
   whatsapp: '',
 };
 const WA = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.6.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.3.8 3.2.7a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg>';
@@ -52,11 +70,8 @@ export const famUrl = (f) => `/services/${f.slug}/`;
 
 // ---------- En-tête ----------
 function megaServices() {
-  const cols = FAMILLES.map((f) => {
-    const svcs = SERVICES.filter((s) => s.famille === f.slug);
-    return `<div class="mm-col" data-fam="${f.slug}"><a class="mm-h" href="${famUrl(f)}">${ic(f.icone)}<span>${esc(f.titre)}</span></a><ul>${svcs.map((s) => `<li data-svc="${s.slug}"><a href="${svcUrl(s)}">${esc(s.titre)}</a></li>`).join('')}</ul></div>`;
-  }).join('');
-  return `<div class="mm mm-svc"><div class="w mm-in">${cols}<div class="mm-cta"><b>Le catalogue complet</b><p>Toutes nos prestations, avec recherche par besoin.</p><a class="btn b1 sm" href="/services/">Voir le catalogue</a><a class="lk" href="/entreprises/devis/">Demander un devis ${ic('arrow')}</a></div></div></div>`;
+  const cols = POLES.map((p) => `<div class="mm-col mm-pole pole-${p.slug}"><span class="mm-t">${ic(p.icone)} ${esc(p.court)}</span><ul>${FAMILLES.filter((f) => f.pole === p.slug).map((f) => `<li data-fam="${f.slug}"><a href="${famUrl(f)}">${ic(f.icone)}<span>${esc(f.titre)}</span></a></li>`).join('')}</ul></div>`).join('');
+  return `<div class="mm mm-svc"><div class="w mm-in">${cols}<div class="mm-cta"><b>Le catalogue complet</b><p>Toutes nos prestations, avec recherche par besoin et comparateur.</p><a class="btn b1 sm" href="/services/">Voir le catalogue</a><a class="lk" href="/entreprises/configurateur/">Configurer un devis ${ic('arrow')}</a></div></div></div>`;
 }
 function megaCols(m) {
   return `<div class="mm"><div class="w mm-in">${m.cols.map((c) => `<div class="mm-col"><span class="mm-t">${esc(c.t)}</span><ul>${c.l.map(([t, h]) => `<li><a href="${h}">${esc(t)}</a></li>`).join('')}</ul></div>`).join('')}<div class="mm-cta"><b>Une question ?</b><p>${esc(S.tel1)}<br>${esc(S.email)}</p><a class="btn b1 sm" href="/contact/">Nous contacter</a></div></div></div>`;
@@ -70,7 +85,7 @@ function header(actif) {
   const mob = MENU.map((m) => {
     if (!m.cols && !m.mega) return `<a class="dl" href="${m.href}">${esc(m.t)}</a>`;
     const links = m.mega
-      ? FAMILLES.map((f) => `<span class="dt" data-fam="${f.slug}">${esc(f.titre)}</span>` + SERVICES.filter((s) => s.famille === f.slug).map((s) => `<a href="${svcUrl(s)}" data-svc="${s.slug}">${esc(s.titre)}</a>`).join('')).join('')
+      ? POLES.map((p) => `<span class="dt">${esc(p.titre)}</span>` + FAMILLES.filter((f) => f.pole === p.slug).map((f) => `<a href="${famUrl(f)}" data-fam="${f.slug}">${esc(f.titre)}</a>`).join('')).join('')
       : m.cols.map((c) => `<span class="dt">${esc(c.t)}</span>` + c.l.map(([t, h]) => `<a href="${h}">${esc(t)}</a>`).join('')).join('');
     return `<details class="dd"><summary>${esc(m.t)}${ic('chev')}</summary><div><a href="${m.href}"><b>${m.mega ? 'Catalogue complet' : 'Vue d\'ensemble'}</b></a>${links}</div></details>`;
   }).join('');
@@ -79,7 +94,7 @@ function header(actif) {
 <header class="hd" id="hd"><div class="w hd-in">
 <a class="logo" href="/" aria-label="${esc(S.nom)}, accueil"><img src="/assets/logo.png" alt="${esc(S.nom)}" width="160" height="50"></a>
 <nav class="nav" aria-label="Navigation principale"><ul>${items}</ul></nav>
-<div class="hd-r"><a class="btn b1 sm hd-cta" href="/entreprises/devis/">Demander un devis</a><button class="burger" id="burger" aria-label="Ouvrir le menu" aria-controls="drawer" aria-expanded="false">${ic('menu')}</button></div>
+<div class="hd-r"><button type="button" class="srch" data-palette aria-label="Rechercher dans le site (Ctrl + K)">${ic('search')}<span>Rechercher</span><kbd>Ctrl K</kbd></button><a class="btn b1 sm hd-cta" href="/entreprises/devis/">Demander un devis</a><button class="burger" id="burger" aria-label="Ouvrir le menu" aria-controls="drawer" aria-expanded="false">${ic('menu')}</button></div>
 </div></header>
 <div class="drawer" id="drawer" hidden><div class="dr-top"><img src="/assets/logo-w.png" alt="" width="140" height="44"><button class="burger" id="drclose" aria-label="Fermer le menu">${ic('close')}</button></div><nav class="dr-nav" aria-label="Menu mobile">${mob}</nav><div class="dr-ft"><a class="btn b1" href="/entreprises/devis/">Demander un devis</a><a class="btn b2" href="/carrieres/offres/">Voir les offres d'emploi</a><p>${esc(S.tel1)} · ${esc(S.tel2)}<br>${esc(S.email)}</p></div></div>`;
 }
@@ -89,12 +104,12 @@ function footer() {
   return `<section class="cta-band"><div class="w cb-in"><div><h2>Un besoin en personnel, en travaux ou en services ?</h2><p>Décrivez votre besoin : nos équipes vous répondent avec une proposition claire.</p></div><div class="cb-b"><a class="btn b1" href="/entreprises/devis/">Demander un devis</a><a class="btn b2" href="/entreprises/rappel/">Être rappelé</a></div></div></section>
 <footer class="ft"><div class="w">
 <div class="ft-g">
-<div class="ft-id"><img src="/assets/logo-w.png" alt="${esc(S.nom)}" width="170" height="53" loading="lazy"><p>Mise à disposition de personnel, travaux et maintenance industriels, gardiennage et fourniture de matériel à Pointe-Noire, onshore et offshore, depuis 2016.</p>
+<div class="ft-id"><img src="/assets/logo-w.png" alt="${esc(S.nom)}" width="170" height="53" loading="lazy"><p>Services industriels offshore et onshore, personnel qualifié, tuyauterie, soudure, construction, location de matériel, communication et informatique, à Pointe-Noire depuis 2016.</p><button type="button" class="btn b2 sm pwa-btn" data-installer hidden>${ic('download')} Installer l'application</button>
 <ul class="ft-c"><li>${ic('pin')}<span>${esc(S.adresse)}<br>${esc(S.quartier)}<br>${esc(S.ville)}, ${esc(S.pays)}</span></li><li>${ic('phone')}<span><a href="tel:${S.telHref}">${esc(S.tel1)}</a><br><a href="tel:${S.tel2Href}">${esc(S.tel2)}</a></span></li><li>${ic('mail')}<a href="mailto:${S.email}">${esc(S.email)}</a></li></ul></div>
 <div><h3>Nos services</h3><ul>${fams}<li><a href="/services/">Catalogue complet</a></li></ul></div>
 <div><h3>Le groupe</h3><ul><li><a href="/le-groupe/">Présentation</a></li><li><a href="/le-groupe/vision-mission-valeurs/">Vision et valeurs</a></li><li><a href="/le-groupe/qualite-securite-conformite/">Qualité et sécurité</a></li><li><a href="/le-groupe/references/">Références</a></li><li><a href="/actualites/">Actualités</a></li></ul></div>
 <div><h3>Carrières</h3><ul><li><a href="/carrieres/offres/">Offres d'emploi</a></li><li><a href="/carrieres/candidature-spontanee/">Candidature spontanée</a></li><li><a href="/carrieres/deposer-cv/">Déposer son CV</a></li><li><a href="/carrieres/nos-metiers/">Nos métiers</a></li><li><a href="/carrieres/suivi/">Suivre ma candidature</a></li></ul>
-<h3>Entreprises</h3><ul><li><a href="/entreprises/mise-a-disposition/">Demander du personnel</a></li><li><a href="/entreprises/suivi/">Suivre ma demande</a></li><li><a href="/faq/">Questions fréquentes</a></li></ul></div>
+<h3>Entreprises</h3><ul><li><a href="/entreprises/mise-a-disposition/">Demander du personnel</a></li><li><a href="/entreprises/configurateur/">Configurateur de devis</a></li><li><a href="/entreprises/simulateurs/">Simulateurs</a></li><li><a href="/entreprises/suivi/">Suivre ma demande</a></li><li><a href="/faq/">Questions fréquentes</a></li></ul></div>
 </div>
 <div class="ft-b"><span>© ${new Date().getFullYear()} ${esc(S.raison)} · ${esc(S.forme)} au capital de ${esc(S.capital)} · RCCM ${esc(S.rccm)} · NIU ${esc(S.niu)}</span><span><a href="/mentions-legales/">Mentions légales</a> · <a href="/confidentialite/">Données personnelles</a> · <a href="/plan-du-site/">Plan du site</a></span></div>
 </div></footer>
@@ -117,18 +132,18 @@ export function page({ titre, desc, chemin, corps, actif, ld = [], noindex = fal
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(t)}</title><meta name="description" content="${esc(desc)}">${noindex ? '<meta name="robots" content="noindex">' : ''}
 <link rel="canonical" href="${esc(url)}"><meta property="og:type" content="${ogType}"><meta property="og:title" content="${esc(t)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${S.site}/assets/og.png"><meta property="og:locale" content="fr_FR"><meta property="og:site_name" content="${esc(S.nom)}"><meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#09335b"><link rel="icon" href="/assets/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta name="theme-color" content="#09335b"><link rel="manifest" href="/manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Groupe 7M"><link rel="icon" href="/assets/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Saira:wght@600;700;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/site.css?v=${VERSION}">${lds}</head>
-<body>${header(actif)}<main id="contenu">${corps}</main>${footer()}<script src="/assets/site.js?v=${VERSION}" defer></script></body></html>`;
+<body>${header(actif)}<main id="contenu">${corps}</main>${footer()}<script src="/assets/site.js?v=${VERSION}" defer></script><script src="/assets/app.js?v=${VERSION}" defer></script>${/data-outil|data-cfg|data-cmp/.test(corps) ? `<script src="/assets/outils.js?v=${VERSION}" defer></script>` : ''}${/class="jf"|data-form="candidature"|data-offre-page/.test(corps) ? `<script src="/assets/emplois.js?v=${VERSION}" defer></script>` : ''}</body></html>`;
 }
 
 // ---------- Blocs ----------
 export const fil = (items) => `<nav class="fil" aria-label="Fil d'Ariane"><ol><li><a href="/">Accueil</a></li>${items.map(([t, h], i) => i === items.length - 1 ? `<li aria-current="page">${esc(t)}</li>` : `<li><a href="${h}">${esc(t)}</a></li>`).join('')}</ol></nav>`;
 export const filLd = (items) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Accueil', '/'], ...items].map(([t, h], i) => ({ '@type': 'ListItem', position: i + 1, name: t, item: S.site + h })) });
 
-export function banniere({ items, surtitre, titre, intro, motif = 'team', actions = '', aside = '' }) {
-  return `<section class="ban"><div class="ban-bg" aria-hidden="true">${ic(motif, 'ban-ic')}</div><div class="w ban-in"><div class="ban-t">${fil(items)}${surtitre ? `<p class="kick">${esc(surtitre)}</p>` : ''}<h1>${esc(titre)}</h1>${intro ? `<p class="ban-p">${esc(intro)}</p>` : ''}${actions ? `<div class="ban-a">${actions}</div>` : ''}</div>${aside ? `<div class="ban-s">${aside}</div>` : ''}</div></section>`;
+export function banniere({ items, surtitre, titre, intro, motif = 'team', actions = '', aside = '', pole = '' }) {
+  return `<section class="ban${pole ? ` pole-${pole}` : ''}"><div class="ban-bg" aria-hidden="true">${ic(motif, 'ban-ic')}</div><div class="w ban-in"><div class="ban-t">${fil(items)}${surtitre ? `<p class="kick">${esc(surtitre)}</p>` : ''}<h1>${esc(titre)}</h1>${intro ? `<p class="ban-p">${esc(intro)}</p>` : ''}${actions ? `<div class="ban-a">${actions}</div>` : ''}</div>${aside ? `<div class="ban-s">${aside}</div>` : ''}</div></section>`;
 }
 
 export const sh = (surtitre, titre, intro = '', h = 'h2') => `<div class="sh">${surtitre ? `<p class="kick">${esc(surtitre)}</p>` : ''}<${h}>${esc(titre)}</${h}>${intro ? `<p class="lead">${esc(intro)}</p>` : ''}</div>`;
@@ -173,7 +188,7 @@ export function formulaire(nom, opts = {}) {
     ? 'J\'accepte que Groupe 7M Services conserve ma candidature et mes documents pour étudier mon profil pour ses missions, pendant deux ans au plus. Je peux en demander la suppression à tout moment.'
     : 'J\'accepte que Groupe 7M Services utilise ces informations pour traiter ma demande et me recontacter.';
   return `<form class="form" data-form="${nom}" action="${action}" method="post" enctype="multipart/form-data" novalidate>
-<input type="hidden" name="type" value="${nom}">${opts.offre ? `<input type="hidden" name="offre" value="${esc(opts.offre)}">` : ''}${opts.mode ? `<input type="hidden" name="mode" value="${esc(opts.mode)}">` : ''}<input type="hidden" name="t0" value="">
+<input type="hidden" name="type" value="${nom}">${opts.service && !F.champs.flat().some((c) => c.type === 'service') ? `<input type="hidden" name="prestation" value="${esc((SERVICES.find((x) => x.slug === opts.service) || {}).titre || '')}">` : ''}${opts.offre ? `<input type="hidden" name="offre" value="${esc(opts.offre)}">` : ''}${opts.mode ? `<input type="hidden" name="mode" value="${esc(opts.mode)}">` : ''}<input type="hidden" name="t0" value="">
 <div class="hp" aria-hidden="true"><label>Ne pas remplir<input type="text" name="site_web" tabindex="-1" autocomplete="off"></label></div>
 ${rows}
 <label class="consent"><input type="checkbox" name="consentement" value="1" required><span>${consent} <a href="/confidentialite/">En savoir plus</a></span></label>
