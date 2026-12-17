@@ -1,0 +1,6 @@
+{
+  // Site vitrine Groupe 7M Services (fichiers statiques uniquement)
+  "name": "groupe7m-site",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./public" }
+}
