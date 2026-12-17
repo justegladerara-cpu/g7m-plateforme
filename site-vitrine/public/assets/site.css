@@ -40,7 +40,7 @@ ul,ol{margin:0 0 1em;padding-left:1.2em}
 .topbar span,.topbar a{display:inline-flex;align-items:center;gap:6px;color:#cfdbea;text-decoration:none}.topbar a:hover{color:#fff}
 .topbar .ic{width:15px;height:15px}.tb-r{display:flex;gap:22px}
 .hd{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.94);backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line);transition:box-shadow .25s}
-.hd.s{box-shadow:0 8px 24px -16px rgba(9,51,91,.35)}
+.hd.s{padding:0;box-shadow:0 8px 24px -16px rgba(9,51,91,.35)}
 .hd-in{display:flex;align-items:center;justify-content:space-between;gap:16px;height:68px}
 .logo img{height:40px;width:auto}
 .nav{display:none}
