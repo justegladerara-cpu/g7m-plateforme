@@ -22,6 +22,17 @@ async function visibles(env) {
   return cacheVis;
 }
 
+// Sel des empreintes d'IP : secret SEL_IP s'il existe, sinon valeur aléatoire créée une fois et gardée en base (jamais dans le code).
+let sel = null;
+async function selIp(env) {
+  if (env.SEL_IP) return env.SEL_IP;
+  if (sel) return sel;
+  await amorcer(env);
+  await env.DB.prepare("INSERT OR IGNORE INTO reglages (cle,valeur) VALUES ('sel_ip',?)").bind(jeton()).run();
+  sel = await env.DB.prepare("SELECT valeur FROM reglages WHERE cle='sel_ip'").first('valeur');
+  return sel;
+}
+
 async function admin(req, env) {
   const t = cookie(req, SESSION);
   if (!t) return null;
@@ -32,8 +43,10 @@ async function admin(req, env) {
 
 // ---------- Point d'entrée ----------
 export default {
+  async scheduled(evt, env, ctx) { ctx.waitUntil(purger(env)); },
   async fetch(req, env, ctx) {
-    const res = await router(req, env, ctx).catch((e) => { console.error(e); return erreur('Une erreur technique est survenue. Merci de réessayer ou de nous appeler.', 500); });
+    let res = await router(req, env, ctx).catch((e) => { console.error(e); return erreur('Une erreur technique est survenue. Merci de réessayer ou de nous appeler.', 500); });
+    if ((res.headers.get('content-type') || '').includes('text/html') && !new URL(req.url).pathname.startsWith('/admin')) res = await filtre(env, res);
     const h = new Headers(res.headers);
     for (const [k, v] of Object.entries(ENTETES)) if (!h.has(k)) h.set(k, v);
     return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
@@ -91,15 +104,40 @@ async function statique(req, env, url) {
     }
   }
   const estAdmin = apercu;
-  let rw = new HTMLRewriter()
-    .on('[data-svc]', { element(e) { if (!vis.svc.has(e.getAttribute('data-svc'))) e.remove(); } })
-    .on('[data-fam]', { element(e) { if (!vis.fam.has(e.getAttribute('data-fam'))) e.remove(); } });
+  let rw = new HTMLRewriter();
   if (estAdmin) rw = rw.on('main', { element(e) { e.prepend('<div class="apercu">Aperçu administrateur : cette prestation n\'est pas publiée. Publiez-la depuis l\'administration, rubrique Prestations.</div>', { html: true }); } });
   const h = new Headers(res.headers);
   h.set('cache-control', 'public, max-age=0, must-revalidate');
   if (estAdmin) h.set('x-robots-tag', 'noindex');
   return rw.transform(new Response(res.body, { status: res.status, headers: h }));
 }
+// Toute page HTML (statique, offres, actualités, 404) : les prestations non publiées sont retirées des menus et listes.
+async function filtre(env, res) {
+  try { await amorcer(env); } catch (e) { console.error(e); return res; }
+  const vis = await visibles(env);
+  return new HTMLRewriter()
+    .on('[data-svc]', { element(e) { if (!vis.svc.has(e.getAttribute('data-svc'))) e.remove(); } })
+    .on('[data-fam]', { element(e) { if (!vis.fam.has(e.getAttribute('data-fam'))) e.remove(); } })
+    .transform(res);
+}
+
+// Purge quotidienne (déclencheur cron) : durées annoncées dans la page Confidentialité.
+async function purger(env) {
+  await amorcer(env);
+  const deuxAns = new Date(Date.now() - 730 * 864e5).toISOString();
+  const troisAns = new Date(Date.now() - 1095 * 864e5).toISOString();
+  for (const [table, avant] of [['candidatures', deuxAns], ['demandes', troisAns]]) {
+    const champ = table === 'candidatures' ? 'created_at' : 'updated_at';
+    const { results } = await env.DB.prepare(`SELECT id, fichiers FROM ${table} WHERE ${champ} < ? LIMIT 200`).bind(avant).all();
+    for (const r of results) {
+      for (const f of JSON.parse(r.fichiers || '[]')) await env.FICHIERS.delete(f.cle);
+      await env.DB.prepare(`DELETE FROM ${table} WHERE id=?`).bind(r.id).run();
+    }
+  }
+  await env.DB.prepare('DELETE FROM sessions WHERE expire<?').bind(maintenant()).run();
+  await env.DB.prepare('DELETE FROM limites WHERE fin<?').bind(Math.floor(Date.now() / 1000)).run();
+}
+
 async function introuvable(env) {
   const r = await env.ASSETS.fetch(new Request('https://local/404.html'));
   return new Response(r.body, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });
@@ -119,7 +157,7 @@ async function envoyer(req, env, quoi) {
   if (nettoie(fd.get('site_web'))) return json({ ok: true, ref: '-' }); // robot : on ne garde rien
   const t0 = +fd.get('t0') || 0;
   if (t0 && Date.now() - t0 < 3000) return erreur('Envoi trop rapide. Merci de vérifier le formulaire puis de renvoyer.');
-  const ip = await empreinteIp(req, env.SEL_IP || 'g7m');
+  const ip = await empreinteIp(req, await selIp(env));
   if (!(await limite(env, `envoi:${ip}`, 8, 600))) return erreur('Trop d\'envois en peu de temps. Merci de réessayer dans quelques minutes ou de nous appeler.', 429);
 
   const type = quoi === 'candidature' ? 'candidature' : nettoie(fd.get('type'), 30);
@@ -170,7 +208,7 @@ async function envoyer(req, env, quoi) {
 }
 
 async function suivi(req, env) {
-  const ip = await empreinteIp(req, env.SEL_IP || 'g7m');
+  const ip = await empreinteIp(req, await selIp(env));
   if (!(await limite(env, `suivi:${ip}`, 15, 600))) return erreur('Trop de tentatives. Réessayez dans quelques minutes.', 429);
   const b = await req.json().catch(() => ({}));
   const ref = nettoie(b.ref, 40).toUpperCase();
@@ -301,7 +339,7 @@ async function api_admin(req, env, url) {
   const p = url.pathname.slice('/api/admin'.length);
   const M = req.method;
   if (p === '/login' && M === 'POST') {
-    const ip = await empreinteIp(req, env.SEL_IP || 'g7m');
+    const ip = await empreinteIp(req, await selIp(env));
     if (!(await limite(env, `login:${ip}`, 10, 900))) return erreur('Trop de tentatives. Réessayez dans 15 minutes.', 429);
     const b = await req.json().catch(() => ({}));
     const u = await env.DB.prepare('SELECT * FROM admins WHERE email=?').bind(String(b.email || '').toLowerCase().trim()).first();

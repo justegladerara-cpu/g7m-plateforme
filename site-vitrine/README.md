@@ -18,6 +18,8 @@ Prestations au statut `a_valider` : masquées du site tant que la direction ne l
     npx wrangler secret put ADMIN_EMPREINTE
     npm run deploy
 
+Facultatif : `npx wrangler secret put SEL_IP` (sinon un sel aléatoire est créé en base).
+
 D1 (`groupe7m-site`) et KV (`FICHIERS`) sont créés au premier déploiement.
 
 ## Tests en local

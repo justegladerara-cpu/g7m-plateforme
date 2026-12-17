@@ -16,5 +16,7 @@
   // Les tables et les publications de départ sont mises en place par le Worker lui-même (src/db.js).
   "d1_databases": [{ "binding": "DB", "database_name": "groupe7m-site" }],
   "kv_namespaces": [{ "binding": "FICHIERS" }],
+  // Purge quotidienne des candidatures (2 ans) et demandes (3 ans après le dernier échange).
+  "triggers": { "crons": ["0 3 * * *"] },
   "observability": { "enabled": true }
 }
