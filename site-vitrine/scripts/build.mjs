@@ -6,7 +6,7 @@ import { FAMILLES, SERVICES, METIERS, POLES, service, famille } from '../content
 import { pagesOutils } from './outils.mjs';
 import { FORMS } from '../shared/forms.mjs';
 import { PROCESSUS, iconeEtape } from '../content/processus.mjs';
-import { PHOTOS_FAMILLE, PHOTOS_POLE, PHOTOS_PAGE } from '../content/photos.mjs';
+import { PHOTOS_FAMILLE, PHOTOS_POLE, PHOTOS_PAGE, PHOTOS_SERVICE } from '../content/photos.mjs';
 import { page, banniere, sh, liste, faqHtml, faqLd, filLd, carteService, formulaire, ic, esc, svcUrl, famUrl, photo, choisir, definirPhotos, SOCIETE as S } from '../shared/ui.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -179,7 +179,7 @@ for (const s of SERVICES) {
   const comp = s.complementaires.map(service).filter(Boolean);
   const toc = [['presentation', 'Présentation'], ['enjeux', 'Enjeux et objectifs'], ['prestations', 'Prestations incluses'], ['modalites', 'Modalités'], ['processus', 'Prise en charge'], ['avantages', 'Avantages'], ...(s.infos ? [['preparer', 'Préparer sa demande']] : []), ['faq', 'Questions fréquentes'], ['demande', 'Faire une demande']];
   const rang = SERVICES.filter((x) => x.famille === f.slug).indexOf(s);
-  const corps = banniere({ items, surtitre: f.titre, titre: s.titre, intro: s.court, motif: s.icone, pole: f.pole, photo: choisir(PHOTOS_FAMILLE[f.slug], rang) || choisir(PHOTOS_POLE[f.pole], rang), actions: `<a class="btn b1" href="#demande">Faire une demande ${ic('arrow')}</a><a class="btn b2" href="tel:${S.telHref}">${ic('phone')} ${S.tel1}</a>` }) +
+  const corps = banniere({ items, surtitre: f.titre, titre: s.titre, intro: s.court, motif: s.icone, pole: f.pole, photo: choisir(PHOTOS_SERVICE[s.slug] || []) || choisir(PHOTOS_FAMILLE[f.slug], rang) || choisir(PHOTOS_POLE[f.pole], rang), actions: `<a class="btn b1" href="#demande">Faire une demande ${ic('arrow')}</a><a class="btn b2" href="tel:${S.telHref}">${ic('phone')} ${S.tel1}</a>` }) +
     `<div class="svc-l w"><aside class="toc"><nav aria-label="Sur cette page"><b>Sur cette page</b>${toc.map(([id, t]) => `<a href="#${id}">${t}</a>`).join('')}</nav><div class="toc-c"><b>Besoin d'un conseil ?</b><a href="tel:${S.telHref}">${ic('phone')} ${S.tel1}</a><a href="https://wa.me/${S.whatsapp}" target="_blank" rel="noopener">${ic('whatsapp')} WhatsApp</a></div><div class="toc-c"><b>Outils en ligne</b>${outilsDe(f).map(([i, t, h]) => `<a href="${h}">${ic(i)} ${esc(t)}</a>`).join('')}</div></aside><div class="svc-c">
 <section id="presentation" class="blk prose"><h2>Présentation</h2>${s.description.map((p) => `<p>${esc(p)}</p>`).join('')}</section>
 <section id="enjeux" class="blk"><div class="g2"><div class="pan"><h2>Les situations auxquelles elle répond</h2>${liste(s.problematiques, 'dot-l')}</div><div class="pan"><h2>Objectifs</h2>${liste(s.objectifs)}</div></div><div class="pan wide"><h3>Entreprises et secteurs concernés</h3><div class="chips">${s.secteurs.map((x) => `<span>${esc(x)}</span>`).join('')}</div></div></section>
