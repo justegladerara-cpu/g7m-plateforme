@@ -9,6 +9,7 @@ import { CATEGORIES_ARTICLES } from '../content/site.mjs';
 export const STATUTS_DEMANDE = { nouvelle: 'Reçue', en_cours: 'En cours de traitement', devis_envoye: 'Proposition envoyée', acceptee: 'Acceptée', cloturee: 'Clôturée', sans_suite: 'Classée sans suite' };
 export const STATUTS_CAND = { recue: 'Reçue', en_etude: 'En cours d\'étude', preselectionnee: 'Présélectionnée', entretien: 'Entretien prévu', retenue: 'Retenue', non_retenue: 'Non retenue', vivier: 'Conservée dans notre vivier' };
 const SESSION = 'g7m_admin';
+const COMPARATEUR = '/services/comparateur/'; // outil en ligne, pas une famille de prestations
 
 // ---------- Visibilité des prestations ----------
 let cacheVis = null, cacheT = 0;
@@ -100,7 +101,7 @@ async function statique(req, env, url) {
   const vis = await visibles(env);
   const m = p.match(/^\/services\/([a-z0-9-]+)\/(?:([a-z0-9-]+)\/)?$/);
   let apercu = false;
-  if (m) {
+  if (m && p !== COMPARATEUR) {
     const cache = m[2] ? !vis.svc.has(m[2]) : !vis.fam.has(m[1]);
     if (cache) {
       if (!(await admin(req, env))) return introuvable(env);
@@ -413,7 +414,7 @@ async function sitemap(env) {
   const urls = statiques.filter((p) => {
     if (p.includes('/suivi/') || p === '/hors-ligne/') return false;
     const m = p.match(/^\/services\/([a-z0-9-]+)\/(?:([a-z0-9-]+)\/)?$/);
-    return !m || (m[2] ? vis.svc.has(m[2]) : vis.fam.has(m[1]));
+    return !m || p === COMPARATEUR || (m[2] ? vis.svc.has(m[2]) : vis.fam.has(m[1]));
   });
   urls.push('/carrieres/offres/', '/actualites/');
   const { results: o } = await env.DB.prepare("SELECT slug, updated_at FROM offres WHERE statut='publiee'").all();
