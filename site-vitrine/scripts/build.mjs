@@ -1,14 +1,24 @@
 // Génère toutes les pages statiques dans public/. Lancer : node scripts/build.mjs
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FAMILLES, SERVICES, METIERS, POLES, service, famille } from '../content/services.mjs';
 import { pagesOutils } from './outils.mjs';
 import { FORMS } from '../shared/forms.mjs';
-import { page, banniere, sh, liste, faqHtml, faqLd, filLd, carteService, formulaire, ic, esc, svcUrl, famUrl, SOCIETE as S } from '../shared/ui.mjs';
+import { PROCESSUS, iconeEtape } from '../content/processus.mjs';
+import { PHOTOS_FAMILLE, PHOTOS_POLE, PHOTOS_PAGE } from '../content/photos.mjs';
+import { page, banniere, sh, liste, faqHtml, faqLd, filLd, carteService, formulaire, ic, esc, svcUrl, famUrl, photo, choisir, definirPhotos, SOCIETE as S } from '../shared/ui.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const pages = [];
+// Photos réellement présentes (les deux tailles exigées) : seules celles-ci sont utilisées.
+{
+  const dir = join(ROOT, 'photos'), noms = existsSync(dir) ? readdirSync(dir) : [];
+  const ext = noms.some((n) => n.endsWith('-800.webp')) ? 'webp' : 'jpg';
+  const ok = noms.filter((n) => n.endsWith('-800.' + ext)).map((n) => n.slice(0, -('-800.' + ext).length)).filter((n) => noms.includes(`${n}-1600.${ext}`));
+  definirPhotos(ok, ext);
+  console.log(`${ok.length} photos disponibles (${ext}).`);
+}
 const out = (chemin, html) => {
   const f = chemin.endsWith('.html') ? join(ROOT, chemin) : join(ROOT, chemin, 'index.html');
   mkdirSync(dirname(f), { recursive: true });
@@ -19,6 +29,10 @@ const out = (chemin, html) => {
 const index = [];
 const rubrique = (u) => u.startsWith('/services/') ? 'Prestations' : u.startsWith('/carrieres/') ? 'Carrières' : u.startsWith('/entreprises/simulateurs/') ? 'Simulateurs' : u.startsWith('/entreprises/') ? 'Entreprises' : u.startsWith('/le-groupe/') ? 'Le groupe' : 'Pages';
 const P = (o) => {
+  if (o.corps.includes('<!--ban-photo-->')) {
+    const nom = choisir(PHOTOS_PAGE[o.chemin] || []);
+    o = { ...o, corps: o.corps.replace('<!--ban-photo-->', nom ? `<div class="ban-ph" data-motion="reveal-img">${photo(nom, { eager: true, sizes: '(max-width: 960px) 100vw, 42vw' })}<svg class="ban-deco" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92" pathLength="1"/><path d="M30 150 L100 40 L170 150" pathLength="1"/></svg></div>` : '') };
+  }
   out(o.chemin, page(o));
   if (o.noindex || o.chemin.endsWith('.html')) return;
   const m = o.chemin.match(/^\/services\/([a-z0-9-]+)\/(?:([a-z0-9-]+)\/)?$/);
@@ -28,7 +42,14 @@ const P = (o) => {
 const btn = (t, h, c = 'b1') => `<a class="btn ${c}" href="${h}">${esc(t)} ${ic('arrow')}</a>`;
 const grid = (arr, cls = 'g3') => `<div class="${cls}">${arr.join('')}</div>`;
 const card = (i, t, d) => `<div class="cd">${i ? `<div class="cd-i">${ic(i)}</div>` : ''}<h3>${esc(t)}</h3><p>${esc(d)}</p></div>`;
-const steps = (arr) => `<ol class="steps">${arr.map(([t, d], i) => `<li><span class="n">${i + 1}</span><div><h3>${esc(t)}</h3><p>${esc(d)}</p></div></li>`).join('')}</ol>`;
+// Processus animé et interactif : rail d'étapes (onglets), ligne de progression, panneau de l'étape active.
+// Sans JavaScript, toutes les étapes restent lisibles en liste.
+let nPa = 0;
+const steps = (arr, { titre = 'Étapes du processus', auto = true } = {}) => {
+  const id = 'pa' + (++nPa);
+  return `<div class="pa" data-proc${auto ? ' data-auto' : ''} id="${id}" data-n="${arr.length}"><div class="pa-rail" role="tablist" aria-label="${esc(titre)}"><div class="pa-line" aria-hidden="true"><i></i></div>${arr.map(([t], i) => `<button type="button" role="tab" class="pa-b" id="${id}-t${i}" aria-controls="${id}-p${i}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}"><span class="pa-ic">${ic(iconeEtape(t))}</span><span class="pa-n">${String(i + 1).padStart(2, '0')}</span><span class="pa-t">${esc(t)}</span></button>`).join('')}</div>
+<div class="pa-stage">${arr.map(([t, d], i) => `<div class="pa-p" role="tabpanel" id="${id}-p${i}" aria-labelledby="${id}-t${i}"><span class="pa-k">Étape ${i + 1} sur ${arr.length}</span><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('')}<div class="pa-ctl" hidden><button type="button" class="pa-prev" aria-label="Étape précédente">${ic('chev')}</button><button type="button" class="pa-play" aria-pressed="true">Pause</button><button type="button" class="pa-next" aria-label="Étape suivante">${ic('chev')}</button></div></div></div>`;
+};
 const sec = (inner, cls = '') => `<section class="s ${cls}"><div class="w">${inner}</div></section>`;
 const actifs = SERVICES.filter((s) => s.statut === 'actif');
 // Outils interactifs proposés selon le pôle ou la famille.
@@ -59,22 +80,24 @@ const VALEURS = [
 
 // ================= ACCUEIL =================
 {
-  const fams = POLES.map((p) => `<article class="fam pole pole-${p.slug}"><div class="fam-h"><div class="cd-i">${ic(p.icone)}</div><h3>${esc(p.titre)}</h3></div><p>${esc(p.accroche)}</p><ul>${FAMILLES.filter((f) => f.pole === p.slug).map((f) => `<li data-fam="${f.slug}"><a href="${famUrl(f)}">${ic(f.icone)}${esc(f.titre)}</a></li>`).join('')}</ul></article>`);
+  const fams = POLES.map((p, i) => `<article class="fam pole pole-${p.slug}">${photo(choisir(PHOTOS_POLE[p.slug]), { cls: 'fam-ph', sizes: '(max-width: 900px) 100vw, 33vw' })}<div class="fam-h"><div class="cd-i">${ic(p.icone)}</div><h3>${esc(p.titre)}</h3></div><p>${esc(p.accroche)}</p><ul>${FAMILLES.filter((f) => f.pole === p.slug).map((f) => `<li data-fam="${f.slug}"><a href="${famUrl(f)}">${ic(f.icone)}${esc(f.titre)}</a></li>`).join('')}</ul></article>`);
   const corps = `
 <section class="hero"><div class="hero-bg" aria-hidden="true"><div class="grid-lines"></div></div><div class="w hero-in">
 <div class="hero-t"><p class="tag"><span class="dot"></span>Pointe-Noire · République du Congo · depuis 2016</p>
-<h1>Le partenaire des entreprises de l'énergie et de l'industrie pour leurs <em>équipes, travaux et services</em>.</h1>
+<h1 data-motion="split">Le partenaire des entreprises de l'énergie et de l'industrie pour leurs <em>équipes, travaux et services</em>.</h1>
 <p class="hero-p">Groupe 7M Services met à la disposition des entreprises du personnel qualifié, réalise des travaux de tuyauterie, de soudure et de construction, onshore et offshore, loue véhicules et matériel, et accompagne leur communication et leur informatique.</p>
 <form class="finder" action="/services/" role="search"><label for="q" class="sr">Rechercher une prestation</label>${ic('search')}<input id="q" name="q" type="search" placeholder="Quel est votre besoin ? Exemple : électricien, gardiennage" autocomplete="off"><button class="btn b1 sm" type="submit">Rechercher</button></form>
 <div class="hero-chips"><span>Accès rapide :</span><a href="/services/mise-a-disposition-de-personnel/">Personnel</a><a href="/services/travaux-et-maintenance/">Travaux et maintenance</a><a href="/services/services-aux-entreprises/gardiennage-et-securite-des-sites/" data-svc="gardiennage-et-securite-des-sites">Gardiennage</a><a href="/services/communication-et-digital/">Communication</a><a href="/services/informatique-et-solutions-de-gestion/">Informatique</a><a href="/entreprises/simulateurs/">Simulateurs</a><a href="/carrieres/offres/">Offres d'emploi</a></div></div>
+${(() => { const a = choisir(['ingenieure-terrain', 'ingenieur-chantier', 'reunion-direction']), b = choisir(['reunion-direction', 'partenariat-costumes'].filter((x) => x !== a)), c = choisir(['electricite-armoire', 'soudure-protection', 'informatique-serveurs']); return a ? `<div class="hero-vis" aria-hidden="false"><svg class="hv-shape" viewBox="0 0 400 400" aria-hidden="true"><defs><linearGradient id="hvg" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#fe4f00"/><stop offset="1" stop-color="#ff9a5c"/></linearGradient></defs><circle class="hv-c1" cx="200" cy="200" r="170" pathLength="1"/><circle class="hv-c2" cx="200" cy="200" r="120" pathLength="1"/><path class="hv-tri" d="M80 300 L200 90 L320 300 Z" pathLength="1"/></svg><div class="hv-a" data-depth="12">${photo(a, { eager: true, sizes: '(max-width: 1100px) 90vw, 34vw' })}</div>${b ? `<div class="hv-b" data-depth="24">${photo(b, { sizes: '(max-width: 1100px) 50vw, 20vw' })}</div>` : ''}${c ? `<div class="hv-c" data-depth="36">${photo(c, { sizes: '(max-width: 1100px) 50vw, 18vw' })}</div>` : ''}<div class="hv-badge" data-depth="44"><b>On / Offshore</b><span>Personnel, travaux, technologies</span></div></div>` : ''; })()}
 <div class="paths"><a class="path" href="/entreprises/"><span class="p-k">Vous êtes une entreprise</span><b>Renforcer vos équipes, lancer des travaux, sécuriser un site</b><span class="p-l">Espace entreprises ${ic('arrow')}</span></a><a class="path alt" href="/carrieres/"><span class="p-k">Vous cherchez un emploi</span><b>Électricien, pipefitter, chaudronnier, chauffeur…</b><span class="p-l">Espace candidats ${ic('arrow')}</span></a></div>
 </div></section>
 <section class="stats"><div class="w st-g">
 <div><b data-c="2016">2016</b><span>Création à Pointe-Noire</span></div><div><b>On<i>/</i>Off</b><span>Sites à terre et en mer</span></div><div><b data-c="7">7</b><span>Métiers techniques et de service</span></div><div><b>1</b><span>Interlocuteur unique par client</span></div>
 </div></section>
 ${sec(sh('Nos services', 'Trois pôles complémentaires, un seul interlocuteur', 'Industrie et ressources humaines, technologies et transformation numérique, communication et création : chaque prestation a sa fiche détaillée, ses outils et son formulaire.') + grid(fams, 'fams') + `<div class="center">${btn('Explorer le catalogue complet', '/services/')}</div>`)}
+${(() => { const pris = new Set(); const sl = FAMILLES.map((f) => { const n = (PHOTOS_FAMILLE[f.slug] || []).map((x) => choisir([x])).find((x) => x && !pris.has(x)); if (n) pris.add(n); return [f, n]; }).filter(([, n]) => n); return sl.length >= 3 ? sec(`<div class="car-h">${sh('Nos domaines en images', 'Des équipes et des savoir-faire au service de vos projets')}<div class="car-n"><button type="button" class="car-p" aria-label="Photos précédentes">${ic('chev')}</button><button type="button" class="car-s" aria-label="Photos suivantes">${ic('chev')}</button></div></div><div class="car" data-car tabindex="0" role="region" aria-label="Nos domaines en images">${sl.map(([f, n]) => `<a class="car-i" data-fam="${f.slug}" href="${famUrl(f)}">${photo(n, { sizes: '(max-width: 700px) 82vw, 380px' })}<span class="car-t"><small>${esc(pole(f.pole).titre)}</small><b>${esc(f.titre)}</b></span></a>`).join('')}</div><p class="muted car-note">Photographies d'illustration.</p>`, 'car-s0') : ''; })()}
 ${sec(`<div class="split"><div>${sh('Pourquoi Groupe 7M Services', 'Un prestataire local, conforme et transparent')}<p class="lead">Nos clients du secteur de l'énergie exigent de leurs prestataires des preuves : paiement des salaires, déclarations sociales, impôts, respect des procédures de sécurité. C'est notre façon de travailler depuis le premier jour.</p><dl class="idt"><div><dt>RCCM</dt><dd>${S.rccm}</dd></div><div><dt>NIU</dt><dd>${S.niu}</dd></div><div><dt>Forme</dt><dd>${S.forme} au capital de ${S.capital}</dd></div></dl>${btn('Qualité, sécurité et conformité', '/le-groupe/qualite-securite-conformite/', 'b2d')}</div>${grid(VALEURS.slice(0, 4).map(([i, t, d]) => card(i, t, d)), 'g2')}</div>`, 'alt')}
-${sec(sh('Notre méthode', 'De votre demande à l\'équipe sur site', 'Un parcours simple, avec un interlocuteur unique du premier échange jusqu\'à la facture.') + steps(FAMILLES[0].processus))}
+${sec(sh('Nos méthodes', 'Nos processus en action', 'Choisissez un domaine : chaque étape s\'anime pour montrer comment nous prenons en charge votre demande. Cliquez sur une étape pour la détailler.') + `<div class="ptabs" data-tabs><div class="ptabs-l" role="tablist" aria-label="Processus">${PROCESSUS.map((p, i) => `<button type="button" role="tab" id="pt-${p.slug}" aria-controls="pp-${p.slug}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${ic(p.icone)}<span>${esc(p.titre)}</span></button>`).join('')}</div>${PROCESSUS.map((p, i) => `<div class="ptabs-p" role="tabpanel" id="pp-${p.slug}" aria-labelledby="pt-${p.slug}"${i ? ' hidden' : ''}>${steps(p.etapes, { titre: p.titre })}<p class="center"><a class="lk" href="${p.lien}">En savoir plus ${ic('arrow')}</a></p></div>`).join('')}</div>`, 'proc-s')}
 ${sec(sh('Secteurs d\'intervention', 'Là où l\'activité ne s\'arrête jamais') + grid(SECTEURS.map(([i, t, d]) => card(i, t, d)), 'g5') + `<div class="center">${btn('Nos secteurs en détail', '/le-groupe/secteurs/', 'b2')}</div>`, 'dark')}
 ${sec(`<div class="split"><div>${sh('Carrières', 'Rejoignez des équipes qui interviennent sur les plus grands sites de la région')}<p class="lead">Nous recrutons régulièrement des électriciens, pipefitters, chaudronniers, manœuvres, chauffeurs et agents de gardiennage. Consultez nos offres ou déposez votre CV : il sera étudié pour nos missions en cours et à venir.</p><div class="row">${btn('Voir les offres', '/carrieres/offres/')}${btn('Déposer mon CV', '/carrieres/deposer-cv/', 'b2d')}</div></div><div><h3 class="mini">Dernières offres</h3><div class="feed" data-feed="offres" data-n="3"><p class="muted">Chargement des offres…</p></div></div></div>`)}
 ${sec(sh('Actualités et ressources', 'Conseils pour les entreprises et les candidats') + '<div class="feed g3" data-feed="articles" data-n="3"><p class="muted">Chargement des publications…</p></div>' + `<div class="center">${btn('Toutes les publications', '/actualites/', 'b2d')}</div>`, 'alt')}`;
@@ -142,7 +165,7 @@ for (const f of FAMILLES) {
   const items = [['Nos services', '/services/'], [f.titre, famUrl(f)]];
   const svcs = SERVICES.filter((s) => s.famille === f.slug);
   const formF = (svcs.find((s) => s.statut === 'actif') || svcs[0]).formulaire;
-  const corps = banniere({ items, surtitre: pole(f.pole).titre, titre: f.titre, intro: f.accroche, motif: f.icone, pole: f.pole, actions: `<a class="btn b1" href="#demande">Faire une demande ${ic('arrow')}</a><a class="btn b2" href="#prestations">Voir les prestations</a>` }) +
+  const corps = banniere({ items, surtitre: pole(f.pole).titre, titre: f.titre, intro: f.accroche, motif: f.icone, pole: f.pole, photo: choisir(PHOTOS_FAMILLE[f.slug]) || choisir(PHOTOS_POLE[f.pole]), actions: `<a class="btn b1" href="#demande">Faire une demande ${ic('arrow')}</a><a class="btn b2" href="#prestations">Voir les prestations</a>` }) +
     sec(`<div class="split"><div class="prose">${f.intro.map((p) => `<p>${esc(p)}</p>`).join('')}</div><aside class="facts"><h3>Dans cette famille</h3><ul class="lk-l">${svcs.map((s) => `<li data-svc="${s.slug}"><a href="${svcUrl(s)}">${ic(s.icone)}${esc(s.titre)}</a></li>`).join('')}</ul></aside></div>`) +
     `<section class="s alt" id="prestations"><div class="w">${sh('Prestations', 'Les prestations de cette famille')}${grid(svcs.map((s) => carteService(s)), 'g3')}</div></section>` +
     sec(sh('Prise en charge', 'Comment nous travaillons') + steps(f.processus)) +
@@ -155,7 +178,8 @@ for (const s of SERVICES) {
   const items = [['Nos services', '/services/'], [f.titre, famUrl(f)], [s.titre, svcUrl(s)]];
   const comp = s.complementaires.map(service).filter(Boolean);
   const toc = [['presentation', 'Présentation'], ['enjeux', 'Enjeux et objectifs'], ['prestations', 'Prestations incluses'], ['modalites', 'Modalités'], ['processus', 'Prise en charge'], ['avantages', 'Avantages'], ...(s.infos ? [['preparer', 'Préparer sa demande']] : []), ['faq', 'Questions fréquentes'], ['demande', 'Faire une demande']];
-  const corps = banniere({ items, surtitre: f.titre, titre: s.titre, intro: s.court, motif: s.icone, pole: f.pole, actions: `<a class="btn b1" href="#demande">Faire une demande ${ic('arrow')}</a><a class="btn b2" href="tel:${S.telHref}">${ic('phone')} ${S.tel1}</a>` }) +
+  const rang = SERVICES.filter((x) => x.famille === f.slug).indexOf(s);
+  const corps = banniere({ items, surtitre: f.titre, titre: s.titre, intro: s.court, motif: s.icone, pole: f.pole, photo: choisir(PHOTOS_FAMILLE[f.slug], rang) || choisir(PHOTOS_POLE[f.pole], rang), actions: `<a class="btn b1" href="#demande">Faire une demande ${ic('arrow')}</a><a class="btn b2" href="tel:${S.telHref}">${ic('phone')} ${S.tel1}</a>` }) +
     `<div class="svc-l w"><aside class="toc"><nav aria-label="Sur cette page"><b>Sur cette page</b>${toc.map(([id, t]) => `<a href="#${id}">${t}</a>`).join('')}</nav><div class="toc-c"><b>Besoin d'un conseil ?</b><a href="tel:${S.telHref}">${ic('phone')} ${S.tel1}</a><a href="https://wa.me/${S.whatsapp}" target="_blank" rel="noopener">${ic('whatsapp')} WhatsApp</a></div><div class="toc-c"><b>Outils en ligne</b>${outilsDe(f).map(([i, t, h]) => `<a href="${h}">${ic(i)} ${esc(t)}</a>`).join('')}</div></aside><div class="svc-c">
 <section id="presentation" class="blk prose"><h2>Présentation</h2>${s.description.map((p) => `<p>${esc(p)}</p>`).join('')}</section>
 <section id="enjeux" class="blk"><div class="g2"><div class="pan"><h2>Les situations auxquelles elle répond</h2>${liste(s.problematiques, 'dot-l')}</div><div class="pan"><h2>Objectifs</h2>${liste(s.objectifs)}</div></div><div class="pan wide"><h3>Entreprises et secteurs concernés</h3><div class="chips">${s.secteurs.map((x) => `<span>${esc(x)}</span>`).join('')}</div></div></section>

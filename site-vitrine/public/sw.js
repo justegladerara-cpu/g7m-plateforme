@@ -1,8 +1,8 @@
 // Service worker Groupe 7M Services.
 // Sécurité : aucune réponse d'API, de l'administration, de formulaire (POST) ni de page de suivi n'est mise en cache.
 // Les données personnelles et les candidatures ne transitent donc jamais par le cache de l'appareil.
-const V = 'g7m-20261217b';
-const BASE = ['/', '/hors-ligne/', '/assets/site.css?v=20261217b', '/assets/site.js?v=20261217b', '/assets/app.js?v=20261217b', '/assets/logo.png', '/assets/logo-w.png', '/assets/favicon.png'];
+const V = 'g7m-20261217c';
+const BASE = ['/', '/hors-ligne/', '/assets/site.css?v=20261217c', '/assets/site.js?v=20261217c', '/assets/app.js?v=20261217c', '/assets/motion.js?v=20261217c', '/assets/logo.png', '/assets/logo-w.png', '/assets/favicon.png'];
 const EXCLUS = /^\/(api|admin)\b|\/suivi\/?$|^\/sw\.js$/;
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(BASE)).then(() => self.skipWaiting())); });

@@ -1,6 +1,15 @@
 // Groupe 7M Services : simulateurs, configurateur de devis et comparateur. Tous les calculs se font dans le navigateur.
 (() => {
   document.addEventListener('submit', (e) => { if (e.target.matches('form.sim-f')) e.preventDefault(); });
+  // Compteur animé : passe de l'ancienne à la nouvelle valeur quand les deux sont des nombres (format français).
+  const nb = (t) => { const m = String(t).match(/^(-?[\d\s\u202f\u00a0]+(?:,\d+)?)(.*)$/); if (!m) return null; const v = parseFloat(m[1].replace(/[\s\u202f\u00a0]/g, '').replace(',', '.')); return isNaN(v) ? null : { v, suf: m[2], dec: (m[1].split(',')[1] || '').length }; };
+  function compter(el, ancien, nouveau) {
+    const a = nb(ancien), z = nb(nouveau);
+    if (reduit || !a || !z || a.suf !== z.suf || Math.abs(z.v - a.v) < 1e-9) { el.textContent = nouveau; return; }
+    cancelAnimationFrame(el.g7mRaf); const t0 = performance.now(), D = 520;
+    const pas = (t) => { const k = Math.min(1, (t - t0) / D), e = 1 - (1 - k) ** 3, v = a.v + (z.v - a.v) * e; el.textContent = k < 1 ? v.toLocaleString('fr-FR', { minimumFractionDigits: z.dec, maximumFractionDigits: z.dec }) + z.suf : nouveau; if (k < 1) el.g7mRaf = requestAnimationFrame(pas); };
+    el.g7mRaf = requestAnimationFrame(pas);
+  }
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const nf = new Intl.NumberFormat('fr-FR');
@@ -96,7 +105,7 @@
     const maj = () => {
       $$('input[type=range]', f).forEach((r) => { const o = $(`output[for="${r.id}"]`, f); if (o) o.textContent = `${n(+r.value)}${o.dataset.unit ? ' ' + o.dataset.unit : ''}`; r.style.setProperty('--p', `${((r.value - r.min) / (r.max - r.min)) * 100}%`); });
       const out = calcul(val, f, root) || {};
-      for (const [k, v] of Object.entries(out.kpis || {})) { const b = $(`[data-k="${k}"]`, res); if (b && b.textContent !== String(v)) { b.textContent = v; if (!reduit) { b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); } } }
+      for (const [k, v] of Object.entries(out.kpis || {})) { const b = $(`[data-k="${k}"]`, res); if (b && b.textContent !== String(v)) { compter(b, b.textContent, String(v)); if (!reduit) { b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); } } }
       synth = out.synth || [];
       $('.synth', res).innerHTML = synth.map(([k, v]) => `<li><span>${esc(k)}</span><b>${esc(v)}</b></li>`).join('');
       if (msg && !modifie) msg.value = [`${$('h1').textContent.trim()}`, ...synth.map(([k, v]) => `${k} : ${v}`)].join('\n');

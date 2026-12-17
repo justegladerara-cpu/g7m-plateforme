@@ -3,9 +3,22 @@
 import { SOCIETE as S, MENU } from '../content/site.mjs';
 import { FAMILLES, SERVICES, POLES } from '../content/services.mjs';
 import { FORMS } from './forms.mjs';
+import { PHOTOS } from '../content/photos.mjs';
 
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const VERSION = '20261217b';
+export const VERSION = '20261217c';
+
+// ---------- Photographies ----------
+// La génération déclare les photos réellement présentes (definirPhotos) : une photo absente n'est jamais référencée.
+let DISPO = new Set(), EXT = 'webp';
+export const definirPhotos = (noms, ext = 'webp') => { DISPO = new Set(noms); EXT = ext; };
+export const photosDispo = () => DISPO;
+export const choisir = (liste = [], i = 0) => { const ok = liste.filter((n) => DISPO.has(n)); return ok.length ? ok[i % ok.length] : null; };
+export function photo(nom, { cls = '', sizes = '(max-width: 900px) 100vw, 50vw', eager = false, alt } = {}) {
+  if (!nom || !DISPO.has(nom)) return '';
+  const p = PHOTOS[nom] || {};
+  return `<picture class="ph${cls ? ' ' + cls : ''}"><img src="/photos/${nom}-800.${EXT}" srcset="/photos/${nom}-800.${EXT} 800w, /photos/${nom}-1600.${EXT} 1600w" sizes="${sizes}" width="1600" height="1000" alt="${esc(alt ?? p.alt ?? '')}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async"></picture>`;
+}
 
 const P = {
   team: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
@@ -134,16 +147,17 @@ export function page({ titre, desc, chemin, corps, actif, ld = [], noindex = fal
 <link rel="canonical" href="${esc(url)}"><meta property="og:type" content="${ogType}"><meta property="og:title" content="${esc(t)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${S.site}/assets/og.png"><meta property="og:locale" content="fr_FR"><meta property="og:site_name" content="${esc(S.nom)}"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#09335b"><link rel="manifest" href="/manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Groupe 7M"><link rel="icon" href="/assets/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Saira:wght@600;700;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=${VERSION}">${lds}</head>
-<body>${header(actif)}<main id="contenu">${corps}</main>${footer()}<script src="/assets/site.js?v=${VERSION}" defer></script><script src="/assets/app.js?v=${VERSION}" defer></script>${/data-outil|data-cfg|data-cmp/.test(corps) ? `<script src="/assets/outils.js?v=${VERSION}" defer></script>` : ''}${/class="jf"|data-form="candidature"|data-offre-page/.test(corps) ? `<script src="/assets/emplois.js?v=${VERSION}" defer></script>` : ''}</body></html>`;
+<link rel="stylesheet" href="/assets/site.css?v=${VERSION}">${(() => { const m = corps.match(/<img src="([^"]+)" srcset="([^"]+)" sizes="([^"]+)"[^>]*fetchpriority="high"/); return m ? `<link rel="preload" as="image" href="${m[1]}" imagesrcset="${m[2]}" imagesizes="${m[3]}" fetchpriority="high">` : ''; })()}${lds}</head>
+<body>${header(actif)}<main id="contenu">${corps}</main>${footer()}<script src="/assets/site.js?v=${VERSION}" defer></script><script src="/assets/app.js?v=${VERSION}" defer></script><script src="/assets/motion.js?v=${VERSION}" defer></script>${/data-outil|data-cfg|data-cmp/.test(corps) ? `<script src="/assets/outils.js?v=${VERSION}" defer></script>` : ''}${/class="jf"|data-form="candidature"|data-offre-page/.test(corps) ? `<script src="/assets/emplois.js?v=${VERSION}" defer></script>` : ''}</body></html>`;
 }
 
 // ---------- Blocs ----------
 export const fil = (items) => `<nav class="fil" aria-label="Fil d'Ariane"><ol><li><a href="/">Accueil</a></li>${items.map(([t, h], i) => i === items.length - 1 ? `<li aria-current="page">${esc(t)}</li>` : `<li><a href="${h}">${esc(t)}</a></li>`).join('')}</ol></nav>`;
 export const filLd = (items) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Accueil', '/'], ...items].map(([t, h], i) => ({ '@type': 'ListItem', position: i + 1, name: t, item: S.site + h })) });
 
-export function banniere({ items, surtitre, titre, intro, motif = 'team', actions = '', aside = '', pole = '' }) {
-  return `<section class="ban${pole ? ` pole-${pole}` : ''}"><div class="ban-bg" aria-hidden="true">${ic(motif, 'ban-ic')}</div><div class="w ban-in"><div class="ban-t">${fil(items)}${surtitre ? `<p class="kick">${esc(surtitre)}</p>` : ''}<h1>${esc(titre)}</h1>${intro ? `<p class="ban-p">${esc(intro)}</p>` : ''}${actions ? `<div class="ban-a">${actions}</div>` : ''}</div>${aside ? `<div class="ban-s">${aside}</div>` : ''}</div></section>`;
+export function banniere({ items, surtitre, titre, intro, motif = 'team', actions = '', aside = '', pole = '', photo: ph = '' }) {
+  const visuel = ph ? `<div class="ban-ph" data-motion="reveal-img">${photo(ph, { eager: true, sizes: '(max-width: 960px) 100vw, 42vw' })}<svg class="ban-deco" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92" pathLength="1"/><path d="M30 150 L100 40 L170 150" pathLength="1"/></svg></div>` : '<!--ban-photo-->';
+  return `<section class="ban${pole ? ` pole-${pole}` : ''}"><div class="ban-bg" aria-hidden="true">${ic(motif, 'ban-ic')}</div><div class="w ban-in"><div class="ban-t">${fil(items)}${surtitre ? `<p class="kick">${esc(surtitre)}</p>` : ''}<h1 data-motion="split">${esc(titre)}</h1>${intro ? `<p class="ban-p">${esc(intro)}</p>` : ''}${actions ? `<div class="ban-a">${actions}</div>` : ''}</div>${aside ? `<div class="ban-s">${aside}</div>` : ''}${visuel}</div></section>`;
 }
 
 export const sh = (surtitre, titre, intro = '', h = 'h2') => `<div class="sh">${surtitre ? `<p class="kick">${esc(surtitre)}</p>` : ''}<${h}>${esc(titre)}</${h}>${intro ? `<p class="lead">${esc(intro)}</p>` : ''}</div>`;
