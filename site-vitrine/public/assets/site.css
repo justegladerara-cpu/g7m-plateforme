@@ -768,3 +768,6 @@ dl.recap dt{color:var(--mut);font-size:14px}dl.recap dd{margin:0;font-weight:600
 .faq details[open]::details-content{height:auto}
 .faq summary .ic{transition:transform .3s}.faq details[open] summary .ic{transform:rotate(180deg)}
 @media(max-width:700px){.pa .pa-line{top:35px;left:52px}}
+
+/* Petits écrans : un bouton au texte long passe sur deux lignes au lieu de déborder. */
+@media(max-width:520px){main .btn{white-space:normal;max-width:100%;text-align:center}}
