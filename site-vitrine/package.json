@@ -1,0 +1,12 @@
+{
+  "name": "groupe7m-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs && wrangler dev",
+    "deploy": "node scripts/build.mjs && wrangler deploy",
+    "admin:empreinte": "node scripts/empreinte.mjs"
+  },
+  "devDependencies": { "wrangler": "^4.173.1" }
+}

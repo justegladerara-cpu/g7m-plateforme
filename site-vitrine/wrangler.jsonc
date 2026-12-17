@@ -1,6 +1,20 @@
+// Site public Groupe 7M Services : pages statiques (public/, générées par scripts/build.mjs) + Worker (src/worker.js).
 {
-  // Site vitrine Groupe 7M Services (fichiers statiques uniquement)
   "name": "groupe7m-site",
+  "main": "src/worker.js",
   "compatibility_date": "2026-11-01",
-  "assets": { "directory": "./public" }
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none",
+    // Le Worker passe en premier : il retire des pages les prestations non publiées et ajoute les en-têtes de sécurité.
+    "run_worker_first": true
+  },
+  // Pas d'identifiant : la base et l'espace de fichiers sont créés automatiquement au premier déploiement.
+  // Les tables et les publications de départ sont mises en place par le Worker lui-même (src/db.js).
+  "d1_databases": [{ "binding": "DB", "database_name": "groupe7m-site" }],
+  "kv_namespaces": [{ "binding": "FICHIERS" }],
+  "observability": { "enabled": true }
 }

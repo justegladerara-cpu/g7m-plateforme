@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Administration | Groupe 7M Services</title>
+<link rel="icon" href="/assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="/admin/admin.css?v=20261217">
+</head>
+<body>
+<div id="login" class="login" hidden>
+ <form id="lf" class="card" novalidate>
+  <img src="/assets/logo.png" alt="Groupe 7M Services" width="170" height="53">
+  <h1>Administration du site</h1>
+  <label>E-mail<input id="le" type="email" autocomplete="username" required></label>
+  <label>Mot de passe<input id="lp" type="password" autocomplete="current-password" required></label>
+  <p class="err" id="lerr" role="alert"></p>
+  <button class="btn b1" type="submit">Se connecter</button>
+ </form>
+</div>
+<div id="app" hidden>
+ <header class="top"><img src="/assets/logo-w.png" alt="" width="120" height="38"><nav id="tabs" aria-label="Rubriques">
+  <button data-v="tableau" class="on">Tableau de bord</button><button data-v="demandes">Demandes</button><button data-v="candidatures">Candidatures</button><button data-v="offres">Offres d'emploi</button><button data-v="articles">Actualités</button><button data-v="prestations">Prestations</button><button data-v="compte">Compte</button>
+ </nav><div class="me"><span id="who"></span><a href="/" target="_blank" rel="noopener">Voir le site</a><button id="out">Déconnexion</button></div></header>
+ <main id="view" class="wrap"></main>
+</div>
+<div id="modal" class="modal" hidden><div class="mbox" role="dialog" aria-modal="true"><button class="x" id="mx" aria-label="Fermer">×</button><div id="mc"></div></div></div>
+<div id="toast" role="status"></div>
+<script src="/admin/admin.js?v=20261217" defer></script>
+</body>
+</html>
